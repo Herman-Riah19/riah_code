@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/httpScraper.py
+# apps/modules/corpus/tools/httpScraper.py
 """Small JSON-over-HTTP client shared by API based scrapers."""
 
 from __future__ import annotations

@@ -11,8 +11,8 @@ from .models.tokenizerModel import (
     TokenizerTrainRequest,
     VocabInfo,
 )
-from .pipelines.corpusEncoder import CorpusEncoder
-from .pipelines.tokenizerTrainer import TokenizerTrainer
+from .pipelines.corpusEncoderPipeline import CorpusEncoder
+from .pipelines.tokenizerTrainerPipeline import TokenizerTrainer
 from .repositories.tokenizerRepository import TokenizerRepository
 from .services.tokenizerService import TokenizerService
 

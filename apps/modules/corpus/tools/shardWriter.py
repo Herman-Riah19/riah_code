@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/shardWriter.py
+# apps/modules/corpus/tools/shardWriter.py
 """Write token shards as uint16 binaries with a JSONL document index."""
 
 from __future__ import annotations

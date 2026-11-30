@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/pipelineOrchestrator.py
+# apps/modules/corpus/pipelines/orchestratorPipeline.py
 """Orchestrate the full corpus pipeline: scrape, clean, filter, dedup, shard, index."""
 
 from __future__ import annotations
@@ -17,13 +17,13 @@ from ..models.corpusModel import (
     ShardInfo,
 )
 from ..repositories.corpusRepository import CorpusRepository
-from .baseScraper import BaseScraper
-from .deduplicator import Deduplicator
-from .htmlCleaner import HtmlCleaner
-from .markdownExporter import MarkdownExporter
-from .qualityFilter import QualityFilter
-from .shardWriter import ShardWriter
-from .textNormalizer import TextNormalizer
+from ..tools.baseScraper import BaseScraper
+from ..tools.deduplicator import Deduplicator
+from ..tools.htmlCleaner import HtmlCleaner
+from ..tools.markdownExporter import MarkdownExporter
+from ..tools.qualityFilter import QualityFilter
+from ..tools.shardWriter import ShardWriter
+from ..tools.textNormalizer import TextNormalizer
 
 STEP_SCRAPE = "scrape"
 STEP_CLEAN = "clean"

@@ -9,8 +9,6 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  BarChart,
-  Bar,
   Cell,
 } from 'recharts'
 import { Box } from '@/components/atoms/Box'
@@ -20,6 +18,7 @@ import { Flex } from '@/components/atoms/Flex'
 import { Badge } from '@/components/atoms/Badge'
 import { Divider } from '@/components/atoms/Divider'
 import { Stack } from '@/components/atoms/Stack'
+import { ContentCard } from '@/components/molecules/ContentCard'
 import { formatNumber } from '@/utils/format'
 import type { TrainingHistoryEntry, TrainingProgress } from '@/types/training'
 
@@ -60,10 +59,12 @@ export function TrainingCharts({
   const lossSeries = toSeries(history, 'train/loss', LOSS_COLOR)
   const valLossSeries = toSeries(history, 'val/valLoss', VAL_LOSS_COLOR)
   const lrSeries = toSeries(history, 'learningRate', LR_COLOR)
+  const throughputSeries = toSeries(history, 'tokensPerSecond', THROUGHPUT_COLOR)
 
   const hasLossData = lossSeries.data.length > 0
   const hasValLossData = valLossSeries.data.length > 0
   const hasLrData = lrSeries.data.length > 0
+  const hasThroughputData = throughputSeries.data.length > 0
 
   const currentStep = currentProgress?.step ?? 0
   const currentLoss = currentProgress?.loss ?? null
@@ -73,9 +74,7 @@ export function TrainingCharts({
   const progressPercent = maxSteps > 0 ? Math.min(100, (currentStep / maxSteps) * 100) : 0
 
   return (
-    <Box
-      className={['rounded-xl border border-border bg-card p-6 shadow-sm', className].filter(Boolean).join(' ')}
-    >
+    <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
       <Flex align="start" justify="between" gap="md" className="mb-6">
         <Stack spacing="xs">
           <Heading level={2} size="lg" weight="semibold">
@@ -182,19 +181,6 @@ export function TrainingCharts({
                       {valLossSeries.data.map((_, index) => (
                         <Cell key={index} fill={VAL_LOSS_COLOR} />
                       ))}
-                    </Line>
-                  )}
-                  {currentLoss !== null && (
-                    <Line
-                      type="monotone"
-                      dataKey="value"
-                      stroke={LOSS_COLOR}
-                      strokeWidth={2}
-                      dot={false}
-                      data={[{ step: currentStep, value: currentLoss }]}
-                      isAnimationActive={false}
-                    >
-                      <Cell key="current" fill={LOSS_COLOR} />
                     </Line>
                   )}
                 </LineChart>
@@ -342,47 +328,49 @@ export function TrainingCharts({
           </Box>
         )}
 
-        {/* Tokens/Step throughput bar chart */}
-        {history.length > 0 && (
+        {/* Throughput chart (real tokens/second logged by the training loop) */}
+        {hasThroughputData && (
           <Box>
             <Flex align="center" justify="between" gap="md" className="mb-3">
               <Heading level={3} size="md" weight="semibold">
-                Debit (tokens vus par step)
+                Debit (tokens par seconde)
               </Heading>
-              <Text size="xs" color="muted" className="font-mono">
-                Total: {formatNumber(currentProgress?.tokensSeen ?? 0)}
-              </Text>
+              <Flex align="center" gap="md" className="text-xs">
+                <Text size="xs" color="muted" className="font-mono">
+                  Actuel: {formatNumber(Math.round(currentProgress?.tokensPerSecond ?? 0))} tok/s
+                </Text>
+                <Text size="xs" color="muted" className="font-mono">
+                  Total: {formatNumber(currentProgress?.tokensSeen ?? 0)} tokens
+                </Text>
+              </Flex>
             </Flex>
             <Box className="relative h-[200px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={history.map((entry, i) => ({
-                    step: entry.step,
-                    tokens: entry.step > 0 ? entry.step * 32 : 0,
-                    index: i,
-                  }))}
+                <AreaChart
+                  data={throughputSeries.data}
                   margin={{ top: 10, right: 30, left: 20, bottom: 20 }}
-                  layout="vertical"
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                   <XAxis
-                    type="number"
-                    tick={{ fontSize: 11, fill: '#9ca3af' }}
-                    tickFormatter={(v) => formatNumber(v)}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
                     dataKey="step"
                     type="number"
                     tick={{ fontSize: 11, fill: '#9ca3af' }}
                     tickFormatter={formatNumber}
                     axisLine={{ stroke: '#e5e7eb' }}
                     tickLine={false}
-                    reversed
+                  />
+                  <YAxis
+                    type="number"
+                    tick={{ fontSize: 11, fill: '#9ca3af' }}
+                    tickFormatter={(v) => formatNumber(v)}
+                    axisLine={false}
+                    tickLine={false}
                   />
                   <Tooltip
-                    formatter={(value) => [formatNumber(Number(value)), 'Tokens']}
+                    formatter={(value) => [
+                      `${formatNumber(Math.round(Number(value)))} tok/s`,
+                      'Debit',
+                    ]}
                     labelFormatter={(step) => `Step ${formatNumber(step as number)}`}
                     contentStyle={{
                       backgroundColor: '#fff',
@@ -391,20 +379,24 @@ export function TrainingCharts({
                       boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     }}
                   />
-                  <Bar
-                    dataKey="tokens"
+                  <Area
+                    type="monotone"
+                    dataKey="value"
+                    stroke={THROUGHPUT_COLOR}
                     fill={THROUGHPUT_COLOR}
-                    radius={[0, 4, 4, 0]}
-                    maxBarSize={30}
+                    fillOpacity={0.15}
+                    strokeWidth={2}
+                    connectNulls={true}
+                    name="Tokens/s"
                   />
-                </BarChart>
+                </AreaChart>
               </ResponsiveContainer>
             </Box>
           </Box>
         )}
 
         {/* Empty state */}
-        {!hasLossData && !hasValLossData && !hasLrData && (
+        {!hasLossData && !hasValLossData && !hasLrData && !hasThroughputData && (
           <Box className="py-12 text-center">
             <Stack spacing="sm" align="center">
               <Text size="lg" color="muted" weight="medium">
@@ -420,6 +412,6 @@ export function TrainingCharts({
           </Box>
         )}
       </Stack>
-    </Box>
+    </ContentCard>
   )
 }

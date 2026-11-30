@@ -44,3 +44,11 @@ export const Error: Story = {
     error: 'Saisissez une adresse e-mail valide.',
   },
 }
+
+export const Disabled: Story = {
+  args: {
+    label: 'Nom du modele',
+    value: 'locked-model',
+    disabled: true,
+  },
+}

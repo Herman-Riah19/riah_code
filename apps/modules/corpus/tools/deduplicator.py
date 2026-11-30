@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/deduplicator.py
+# apps/modules/corpus/tools/deduplicator.py
 """Exact and near-duplicate detection using MinHash signatures with LSH banding."""
 
 from __future__ import annotations

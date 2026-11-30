@@ -1,5 +1,10 @@
 # CODING RULES — Frontend React, Atomic Design & Storybook
 
+> **Source canonique des règles :** [../documentation/rules/frontendRules.md](../documentation/rules/frontendRules.md).
+> Ce fichier historique est conservé comme point d'entrée de compatibilité. Pour toute
+> nouvelle règle, correction ou décision d'architecture, modifier la documentation
+> canonique; en cas de divergence, elle prévaut.
+
 Ce document définit les règles impératives, l'architecture et les standards de développement pour l'application frontend (`web/`).
 
 ---

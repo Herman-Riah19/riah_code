@@ -33,6 +33,10 @@ function isActiveJob(job: TrainingJob | null): boolean {
   return job?.status === 'pending' || job?.status === 'running'
 }
 
+function isActiveStatus(status: TrainingJob['status'] | null): boolean {
+  return status === 'pending' || status === 'running'
+}
+
 function presetToConfig(preset: string): { batchSize: number; seqLen: number; maxSteps: number; dtype: 'fp32' | 'fp16' | 'bf16' } {
   switch (preset) {
     case 'tiny':
@@ -124,15 +128,15 @@ export function useTrainingDashboard() {
     try {
       const jobsList = await trainingApi.listJobs()
       setJobs(jobsList)
-      // Auto-select first active job
+      // Auto-select the first active job without replacing live SSE progress.
       const active = jobsList.find(isActiveJob)
-      if (active && (!activeJob || activeJob.id !== active.id)) {
-        setActiveJob(active)
+      if (active) {
+        setActiveJob((prev) => (prev && prev.id === active.id ? prev : active))
       }
     } catch (cause) {
       setError(toMessage(cause))
     }
-  }, [activeJob])
+  }, [])
 
   const loadCheckpoints = useCallback(async () => {
     try {
@@ -145,6 +149,7 @@ export function useTrainingDashboard() {
 
   const selectJob = useCallback((job: TrainingJob) => {
     setActiveJob(job)
+    setEvalResult(null)
   }, [])
 
   const dismissJob = useCallback(() => {
@@ -170,6 +175,15 @@ export function useTrainingDashboard() {
       setError(toMessage(cause))
     }
   }, [])
+
+  // Selecting a job (including a finished one) must also load its metric history.
+  const selectJobWithHistory = useCallback(
+    (job: TrainingJob) => {
+      selectJob(job)
+      void loadHistory(job.id)
+    },
+    [loadHistory, selectJob],
+  )
 
   const startStreaming = useCallback((jobId: string) => {
     if (streamRef.current) {
@@ -212,25 +226,40 @@ export function useTrainingDashboard() {
     setIsStreaming(false)
   }, [])
 
-  // Auto-refresh active job and start/stop streaming
+  // Keep the SSE stream and the polling fallback bound to the job identity,
+  // not to the whole job object (which changes on every SSE frame).
+  const activeJobId = activeJob?.id ?? null
+  const activeJobStatus = activeJob?.status ?? null
+
   useEffect(() => {
-    if (!activeJob || !isActiveJob(activeJob)) {
+    if (!activeJobId || !isActiveStatus(activeJobStatus)) {
       return
     }
 
-    // Start SSE stream
-    startStreaming(activeJob.id)
+    // Start SSE stream (live progress) plus a polling fallback (history + status).
+    startStreaming(activeJobId)
 
-    // Also poll as fallback
-    const timer = window.setTimeout(() => {
+    // Load the JSONL history right away so charts are not empty while training runs.
+    // Deferred out of the effect body to avoid a cascading render.
+    const initialHistoryTimer = window.setTimeout(() => {
+      void loadHistory(activeJobId)
+    }, 0)
+
+    const interval = window.setInterval(() => {
       void (async () => {
         try {
-          const nextJob = await trainingApi.getJob(activeJob.id)
+          const nextJob = await trainingApi.getJob(activeJobId)
           setActiveJob(nextJob)
           setJobs((prev) => prev.map((j) => (j.id === nextJob.id ? nextJob : j)))
-          if (nextJob.status === 'completed' || nextJob.status === 'failed' || nextJob.status === 'cancelled') {
+          // SSE only carries the snapshot: refresh the log-derived chart series.
+          void loadHistory(activeJobId)
+          if (
+            nextJob.status === 'completed' ||
+            nextJob.status === 'failed' ||
+            nextJob.status === 'cancelled'
+          ) {
+            window.clearInterval(interval)
             stopStreaming()
-            void loadHistory(nextJob.id)
             void loadJobs()
             void loadCheckpoints()
           }
@@ -241,10 +270,19 @@ export function useTrainingDashboard() {
     }, POLL_INTERVAL_MS)
 
     return () => {
-      window.clearTimeout(timer)
+      window.clearTimeout(initialHistoryTimer)
+      window.clearInterval(interval)
       stopStreaming()
     }
-  }, [activeJob, loadHistory, loadJobs, loadCheckpoints, startStreaming, stopStreaming])
+  }, [
+    activeJobId,
+    activeJobStatus,
+    loadHistory,
+    loadJobs,
+    loadCheckpoints,
+    startStreaming,
+    stopStreaming,
+  ])
 
   const startTraining = useCallback(async () => {
     setIsSubmitting(true)
@@ -396,7 +434,7 @@ export function useTrainingDashboard() {
     startTraining,
     cancelJob,
     resumeJob,
-    selectJob,
+    selectJob: selectJobWithHistory,
     dismissJob,
     loadHistory,
     loadCheckpoints,

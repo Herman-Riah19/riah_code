@@ -13,7 +13,7 @@ from tinyModel import tinyModelConfig, tinyTrainingConfig
 from tinyShards import writeTinyShard
 
 from apps.modules.model.ml.modelRunner import ModelRunner
-from apps.modules.model.pipelines.trainingLoop import Lion, TrainingLoop
+from apps.modules.model.pipelines.trainingPipeline import Lion, TrainingLoop
 from apps.modules.model.repositories.checkpointRepository import CheckpointRepository
 from trainingLoopTestUtils import buildLoop
 
@@ -40,6 +40,8 @@ class TestTrainingLoopRun:
         assert [entry["step"] for entry in loop.history] == [1, 2]
         assert all(entry["train/loss"] is not None for entry in loop.history)
         assert all(entry["learningRate"] > 0 for entry in loop.history)
+        assert all(entry["tokensSeen"] > 0 for entry in loop.history)
+        assert all(entry["tokensPerSecond"] >= 0 for entry in loop.history)
 
         logLines = loop.logFile.read_text(encoding="utf-8").strip().splitlines()
         assert len(logLines) == 2
@@ -260,6 +262,11 @@ class TestTrainingLoopControl:
         assert snapshot["progress"] == 1.0
         assert snapshot["cancelled"] is False
         assert snapshot["learningRate"] > 0
+        assert snapshot["tokensSeen"] > 0
+        assert snapshot["tokensPerSecond"] >= 0
+        assert snapshot["elapsedSeconds"] >= 0
+        assert snapshot["perplexity"] is not None
+        assert snapshot["perplexity"] > 0
 
     def test_seq_len_above_context_is_rejected(self, tmp_path: Path) -> None:
         config = tinyTrainingConfig(

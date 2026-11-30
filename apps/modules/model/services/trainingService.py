@@ -25,7 +25,7 @@ from apps.modules.tokenizer.repositories.tokenizerRepository import TokenizerRep
 from ..ml.modelRunner import ModelRunner
 from ..models.modelConfig import MODEL_PRESETS, ModelConfig
 from ..models.trainingModel import Checkpoint, TrainingConfig, TrainingResult
-from ..pipelines.trainingLoop import TrainingLoop
+from ..pipelines.trainingPipeline import TrainingLoop
 from ..repositories.checkpointRepository import CheckpointRepository
 from .gpuExecutionCoordinator import GPUExecutionCoordinator
 

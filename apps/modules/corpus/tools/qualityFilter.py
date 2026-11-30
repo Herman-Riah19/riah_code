@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/qualityFilter.py
+# apps/modules/corpus/tools/qualityFilter.py
 """Heuristic quality scoring and filtering for clean documents."""
 
 from __future__ import annotations

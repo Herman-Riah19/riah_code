@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/wikiScraper.py
+# apps/modules/corpus/tools/wikiScraper.py
 """Wikipedia scraper: REST API extraction or Wikimedia XML dump parsing."""
 
 from __future__ import annotations

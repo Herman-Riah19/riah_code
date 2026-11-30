@@ -11,7 +11,7 @@ from flask.testing import FlaskClient
 
 from apps.modules.corpus.controllers import corpusController
 from apps.modules.corpus.models.corpusModel import ScrapeResult
-from apps.modules.corpus.pipelines.baseScraper import BaseScraper
+from apps.modules.corpus.tools.baseScraper import BaseScraper
 from apps.modules.shared.config import Settings
 
 pytestmark = pytest.mark.integration

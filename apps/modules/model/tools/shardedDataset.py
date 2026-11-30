@@ -1,4 +1,4 @@
-# apps/modules/model/pipelines/shardedDataset.py
+# apps/modules/model/tools/shardedDataset.py
 """Iterable dataset over the uint16 token shards produced by the tokenizer module."""
 
 from __future__ import annotations

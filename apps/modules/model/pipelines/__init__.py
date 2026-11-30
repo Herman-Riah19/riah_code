@@ -1,13 +1,10 @@
 # apps/modules/model/pipelines/__init__.py
-"""Training pipelines - sharded dataset and training loop."""
+"""Training pipelines - end-to-end training orchestration."""
 
-from .shardedDataset import ShardedTokenDataset, ShardEntry
-from .trainingLoop import CancellationToken, Lion, TrainingLoop
+from .trainingPipeline import CancellationToken, Lion, TrainingLoop
 
 __all__ = [
     "CancellationToken",
     "Lion",
-    "ShardEntry",
-    "ShardedTokenDataset",
     "TrainingLoop",
 ]

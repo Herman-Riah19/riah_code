@@ -11,6 +11,11 @@ const meta: Meta<typeof Select> = {
   },
   tags: ['autodocs'],
   argTypes: {
+    variant: {
+      control: 'radio',
+      options: ['default', 'error', 'success'],
+      description: 'Etat visuel du champ de selection',
+    },
     className: {
       control: 'text',
       description: 'Classes CSS additionnelles',
@@ -23,14 +28,12 @@ type Story = StoryObj<typeof Select>
 
 export const Default: Story = {
   args: {
-    children: (
-      <>
-        <option value="">Selectionnez une option</option>
-        <option value="option1">Option 1</option>
-        <option value="option2">Option 2</option>
-        <option value="option3">Option 3</option>
-      </>
-    ),
+    options: [
+      { value: '', label: 'Selectionnez une option' },
+      { value: 'option1', label: 'Option 1' },
+      { value: 'option2', label: 'Option 2' },
+      { value: 'option3', label: 'Option 3' },
+    ],
   },
 }
 
@@ -42,11 +45,13 @@ export const WithLabel: Story = {
           Choisir une option
         </Text>
       </Box>
-      <Select>
-        <option value="">Selectionnez une option</option>
-        <option value="option1">Option 1</option>
-        <option value="option2">Option 2</option>
-      </Select>
+      <Select
+        options={[
+          { value: '', label: 'Selectionnez une option' },
+          { value: 'option1', label: 'Option 1' },
+          { value: 'option2', label: 'Option 2' },
+        ]}
+      />
     </Box>
   ),
   args: {},
@@ -55,11 +60,20 @@ export const WithLabel: Story = {
 export const Disabled: Story = {
   args: {
     disabled: true,
-    children: (
-      <>
-        <option value="">Desactive</option>
-        <option value="option1">Option 1</option>
-      </>
-    ),
+    options: [
+      { value: '', label: 'Desactive' },
+      { value: 'option1', label: 'Option 1' },
+    ],
+  },
+}
+
+export const Error: Story = {
+  args: {
+    variant: 'error',
+    options: [
+      { value: '', label: 'Selectionnez une option' },
+      { value: 'option1', label: 'Option 1' },
+    ],
+    'aria-invalid': true,
   },
 }

@@ -17,8 +17,8 @@ from apps.modules.shared.kernel.job import Job, JobRepository, JobStatus, JobTyp
 from apps.modules.shared.kernel.workerPool import WorkerPool
 
 from ..models.tokenizerModel import BPETokenizer, TokenizerConfig, VocabInfo
-from ..pipelines.corpusEncoder import CorpusEncoder
-from ..pipelines.tokenizerTrainer import TokenizerTrainer
+from ..pipelines.corpusEncoderPipeline import CorpusEncoder
+from ..pipelines.tokenizerTrainerPipeline import TokenizerTrainer
 from ..repositories.tokenizerRepository import TokenizerRepository
 
 

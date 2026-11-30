@@ -9,6 +9,8 @@ import { Divider } from '@/components/atoms/Divider'
 import { Button } from '@/components/atoms/Button'
 import { Icon } from '@/components/atoms/Icon'
 import { Spinner } from '@/components/atoms/Spinner'
+import { ContentCard } from '@/components/molecules/ContentCard'
+import { StatTile } from '@/components/molecules/StatTile'
 import { formatNumber } from '@/utils/format'
 import type { JobConfigField, JobStatus, MonitorableJob } from '@/types/job'
 
@@ -68,11 +70,8 @@ export const JobMonitor: React.FC<JobMonitorProps> = ({
   )
 
   return (
-    <Box
-      className={[
-        'rounded-xl border border-border bg-card p-6 shadow-sm',
-        className,
-      ].filter(Boolean).join(' ')}
+    <ContentCard
+      className={['p-6', className].filter(Boolean).join(' ')}
       role="status"
       aria-live={isActive ? 'polite' : 'off'}
     >
@@ -158,12 +157,12 @@ export const JobMonitor: React.FC<JobMonitorProps> = ({
             </Text>
             <Box className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {numericProgress.map(([key, value]) => (
-                <Box key={key} className="flex flex-col gap-1 p-3 rounded-lg bg-muted/50">
-                  <Text size="xs" color="muted">{progressLabels[key] ?? key}</Text>
-                  <Text size="lg" weight="bold" color="default" className="font-mono">
-                    {formatNumber(value as number)}
-                  </Text>
-                </Box>
+                <StatTile
+                  key={key}
+                  label={progressLabels[key] ?? key}
+                  value={formatNumber(value as number)}
+                  className="min-w-0"
+                />
               ))}
             </Box>
           </Stack>
@@ -200,6 +199,6 @@ export const JobMonitor: React.FC<JobMonitorProps> = ({
           )}
         </Flex>
       </Stack>
-    </Box>
+    </ContentCard>
   )
 }

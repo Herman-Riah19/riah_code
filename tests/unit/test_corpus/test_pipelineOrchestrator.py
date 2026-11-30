@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from apps.modules.corpus.models.corpusModel import PipelineConfig
-from apps.modules.corpus.pipelines.pipelineOrchestrator import PipelineOrchestrator
+from apps.modules.corpus.pipelines.orchestratorPipeline import PipelineOrchestrator
 
 
 class TestPipelineOrchestrator:

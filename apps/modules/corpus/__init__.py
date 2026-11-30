@@ -20,13 +20,13 @@ from .models.corpusModel import (
     TextNormalizerConfig,
     WikiScraperConfig,
 )
-from .pipelines.baseScraper import BaseScraper
-from .pipelines.bibleScraper import BibleScraper
-from .pipelines.markdownExporter import MarkdownExporter
-from .pipelines.pipelineOrchestrator import PipelineOrchestrator
-from .pipelines.valtortaScraper import ValtortaScraper
+from .pipelines.orchestratorPipeline import PipelineOrchestrator
 from .repositories.corpusRepository import CorpusRepository
 from .services.corpusService import CorpusService
+from .tools.baseScraper import BaseScraper
+from .tools.bibleScraper import BibleScraper
+from .tools.markdownExporter import MarkdownExporter
+from .tools.valtortaScraper import ValtortaScraper
 
 __all__ = [
     "BibleScraperConfig",

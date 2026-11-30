@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/markdownExporter.py
+# apps/modules/corpus/tools/markdownExporter.py
 """Export accepted documents as standalone markdown files for training."""
 
 from __future__ import annotations

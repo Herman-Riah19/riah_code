@@ -1,4 +1,4 @@
-# apps/modules/tokenizer/pipelines/corpusEncoder.py
+# apps/modules/tokenizer/pipelines/corpusEncoderPipeline.py
 """Encode clean documents into uint16 token shards indexed by document."""
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ import time
 from collections.abc import Iterable, Iterator
 
 from apps.modules.corpus.models.corpusModel import CleanDocument
-from apps.modules.corpus.pipelines.shardWriter import ShardWriter
+from apps.modules.corpus.tools.shardWriter import ShardWriter
 from apps.modules.corpus.repositories.corpusRepository import CorpusRepository
 
 from ..models.tokenizerModel import BPETokenizer, EncodedCorpusStats

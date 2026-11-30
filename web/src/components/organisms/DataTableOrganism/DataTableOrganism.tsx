@@ -7,6 +7,7 @@ import { Heading } from '@/components/atoms/Heading'
 import { Badge } from '@/components/atoms/Badge'
 import { Divider } from '@/components/atoms/Divider'
 import { DataTable, type DataTableColumn } from '@/components/molecules/DataTable'
+import { ContentCard } from '@/components/molecules/ContentCard'
 
 export interface DataTableOrganismProps<T> {
   title: string
@@ -50,14 +51,7 @@ export const DataTableOrganism = <T extends object>({
   actions,
 }: DataTableOrganismProps<T>) => {
   return (
-    <Box
-      className={[
-        'rounded-xl border border-border bg-card p-6 shadow-sm',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
+    <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
       <Stack spacing="md">
         <Flex align="start" justify="between" gap="md" wrap>
           <Stack spacing="sm">
@@ -89,7 +83,7 @@ export const DataTableOrganism = <T extends object>({
           onRowClick={onRowClick}
         />
       </Stack>
-    </Box>
+    </ContentCard>
   )
 }
 

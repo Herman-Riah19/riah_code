@@ -11,7 +11,7 @@ from tinyModel import tinyGenerationOptions, tinyModelConfig, tinyTrainingConfig
 from tinyShards import writeTinyShard
 
 from apps.modules.model.ml.modelRunner import ModelRunner
-from apps.modules.model.pipelines.trainingLoop import TrainingLoop
+from apps.modules.model.pipelines.trainingPipeline import TrainingLoop
 from apps.modules.model.repositories.checkpointRepository import CheckpointRepository
 
 pytestmark = [

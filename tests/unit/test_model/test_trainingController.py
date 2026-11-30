@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
+import threading
+import time
 from pathlib import Path
 
 import pytest
 from tinyShards import writeTinyShard
 
 from apps.modules.model.controllers.trainingController import trainingBlueprint
+from apps.modules.shared.kernel.job import JobStatus
 from controllerTestFixtures import AUTH_HEADERS, TrainingContext, errorCode
 
 
@@ -254,6 +258,40 @@ class TestTrainingControllerJobs:
         assert response.status_code == 200
         assert response.mimetype == "text/event-stream"
         assert "final" in response.get_data(as_text=True)
+
+    def test_stream_running_job_emits_progress_then_final(
+        self, deferredTraining: TrainingContext
+    ) -> None:
+        created = deferredTraining.start().get_json()
+        job = deferredTraining.jobRepo.findById(created["id"])
+        assert job is not None
+        job.status = JobStatus.RUNNING
+        job.progress = {"step": 1, "loss": 1.5, "maxSteps": 2, "progress": 0.5}
+        deferredTraining.jobRepo.save(job)
+
+        def finish() -> None:
+            time.sleep(0.1)
+            running = deferredTraining.jobRepo.findById(created["id"])
+            assert running is not None
+            running.status = JobStatus.COMPLETED
+            deferredTraining.jobRepo.save(running)
+
+        thread = threading.Thread(target=finish, daemon=True)
+        thread.start()
+
+        response = deferredTraining.client.get(
+            f"/api/training/jobs/{created['id']}/stream",
+            headers=AUTH_HEADERS,
+        )
+        text = response.get_data(as_text=True)
+        frames = [
+            json.loads(line[len("data:") :].strip())
+            for line in text.splitlines()
+            if line.startswith("data:")
+        ]
+
+        assert frames[0]["step"] == 1
+        assert frames[-1] == {"final": True, "status": "completed"}
 
     def test_evaluate_pending_job_without_checkpoint_returns_validation_error(
         self, deferredTraining: TrainingContext

@@ -1,16 +1,15 @@
 import type React from 'react'
-import { Box } from '@/components/atoms/Box'
 import { Stack } from '@/components/atoms/Stack'
 import { Flex } from '@/components/atoms/Flex'
 import { Text } from '@/components/atoms/Text'
 import { Heading } from '@/components/atoms/Heading'
 import { Divider } from '@/components/atoms/Divider'
 import { Button } from '@/components/atoms/Button'
-import { Input } from '@/components/atoms/Input'
 import { Icon } from '@/components/atoms/Icon'
 import { Alert } from '@/components/molecules/Alert'
+import { ContentCard } from '@/components/molecules/ContentCard'
 import { ToggleGroup, type ToggleOption } from '@/components/molecules/ToggleGroup'
-import { Textfield } from '@/components/molecules/Textfield'
+import { TextField } from '@/components/molecules/TextField'
 import { formatNumber } from '@/utils/format'
 
 export interface TokenizerEncodePanelProps {
@@ -49,12 +48,7 @@ export const TokenizerEncodePanel: React.FC<TokenizerEncodePanelProps> = ({
   }
 
   return (
-    <Box
-      className={[
-        'rounded-xl border border-border bg-card p-6 shadow-sm',
-        className,
-      ].filter(Boolean).join(' ')}
-    >
+    <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
       <Stack spacing="md">
         <Stack spacing="sm">
           <Heading level={2} size="lg" weight="semibold" color="default">
@@ -75,20 +69,17 @@ export const TokenizerEncodePanel: React.FC<TokenizerEncodePanelProps> = ({
           />
         )}
 
-        <Textfield
+        <TextField
           label="Taille des shards (tokens)"
           helperText={formatNumber(shardSizeTokens)}
-        >
-          <Input
-            type="number"
-            value={shardSizeTokens}
-            min={1000}
-            max={100000000}
-            step={100000}
-            disabled={isDisabled}
-            onChange={(event) => handleShardSizeChange(event.currentTarget.value)}
-          />
-        </Textfield>
+          type="number"
+          value={shardSizeTokens}
+          min={1000}
+          max={100000000}
+          step={100000}
+          disabled={isDisabled}
+          onChange={(event) => handleShardSizeChange(event.currentTarget.value)}
+        />
 
         <Stack spacing="sm">
           <Flex align="center" justify="between">
@@ -124,6 +115,6 @@ export const TokenizerEncodePanel: React.FC<TokenizerEncodePanelProps> = ({
           </Button>
         </Flex>
       </Stack>
-    </Box>
+    </ContentCard>
   )
 }

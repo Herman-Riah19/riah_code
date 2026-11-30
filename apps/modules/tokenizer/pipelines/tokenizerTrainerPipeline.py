@@ -1,4 +1,4 @@
-# apps/modules/tokenizer/pipelines/tokenizerTrainer.py
+# apps/modules/tokenizer/pipelines/tokenizerTrainerPipeline.py
 """Train a byte-level BPE tokenizer on clean corpus texts."""
 
 from __future__ import annotations

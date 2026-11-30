@@ -11,7 +11,7 @@ from apps.modules.tokenizer.models.tokenizerModel import (
     TokenizerConfig,
     VocabInfo,
 )
-from apps.modules.tokenizer.pipelines.tokenizerTrainer import TokenizerTrainer
+from apps.modules.tokenizer.pipelines.tokenizerTrainerPipeline import TokenizerTrainer
 from apps.modules.tokenizer.repositories.tokenizerRepository import TokenizerRepository
 
 

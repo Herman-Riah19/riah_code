@@ -8,10 +8,10 @@ import { Heading } from '@/components/atoms/Heading'
 import { Badge } from '@/components/atoms/Badge'
 import { Divider } from '@/components/atoms/Divider'
 import { Button } from '@/components/atoms/Button'
-import { Textarea } from '@/components/atoms/Textarea'
 import { Icon } from '@/components/atoms/Icon'
 import { Alert } from '@/components/molecules/Alert'
-import { Textfield } from '@/components/molecules/Textfield'
+import { ContentCard } from '@/components/molecules/ContentCard'
+import { TextareaField } from '@/components/molecules/TextareaField'
 import { StatTile } from '@/components/molecules/StatTile'
 import { formatNumber } from '@/utils/format'
 import type { TokenPreview } from '@/types/tokenizer'
@@ -57,12 +57,7 @@ export const TokenizerPreviewPanel: React.FC<TokenizerPreviewPanelProps> = ({
   }
 
   return (
-    <Box
-      className={[
-        'rounded-xl border border-border bg-card p-6 shadow-sm',
-        className,
-      ].filter(Boolean).join(' ')}
-    >
+    <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
       <Stack spacing="md">
         <Flex align="start" justify="between" gap="md" wrap>
           <Stack spacing="sm">
@@ -78,15 +73,14 @@ export const TokenizerPreviewPanel: React.FC<TokenizerPreviewPanelProps> = ({
 
         <Divider className="mb-2" />
 
-        <Textfield label="Texte a analyser">
-          <Textarea
-            value={text}
-            onChange={(event) => setText(event.currentTarget.value)}
-            placeholder="Saisissez une phrase pour voir comment elle est decoupee en tokens..."
-            minRows={4}
-            disabled={isDisabled}
-          />
-        </Textfield>
+        <TextareaField
+          label="Texte a analyser"
+          value={text}
+          onChange={(event) => setText(event.currentTarget.value)}
+          placeholder="Saisissez une phrase pour voir comment elle est decoupee en tokens..."
+          minRows={4}
+          disabled={isDisabled}
+        />
 
         {error && (
           <Alert
@@ -179,6 +173,6 @@ export const TokenizerPreviewPanel: React.FC<TokenizerPreviewPanelProps> = ({
           </Stack>
         )}
       </Stack>
-    </Box>
+    </ContentCard>
   )
 }

@@ -28,7 +28,7 @@ from flask.testing import FlaskClient
 
 from apps.modules.corpus.controllers import corpusController
 from apps.modules.corpus.models.corpusModel import RawDocument, ScrapeResult
-from apps.modules.corpus.pipelines.baseScraper import BaseScraper
+from apps.modules.corpus.tools.baseScraper import BaseScraper
 from apps.modules.model.controllers import inferenceController, trainingController
 from apps.modules.model.ml.modelRunner import ModelRunner
 from apps.modules.model.models.modelModel import Checkpoint, ModelConfig

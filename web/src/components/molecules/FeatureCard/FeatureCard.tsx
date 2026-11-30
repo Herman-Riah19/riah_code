@@ -1,9 +1,11 @@
 import type React from 'react'
-import { Card } from '@/components/atoms/Card'
-import { Stack } from '@/components/atoms/Stack'
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/atoms/Card'
 import { Flex } from '@/components/atoms/Flex'
-import { Heading } from '@/components/atoms/Heading'
-import { Text } from '@/components/atoms/Text'
 import { Icon } from '@/components/atoms/Icon'
 
 export interface FeatureCardProps {
@@ -20,15 +22,8 @@ export const FeatureCard: React.FC<FeatureCardProps> = ({
   className,
 }) => {
   return (
-    <Card
-      className={[
-        'p-6 transition-shadow hover:shadow-md',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <Stack spacing="sm">
+    <Card className={['p-6 transition-shadow hover:shadow-md', className].filter(Boolean).join(' ')}>
+      <CardHeader>
         {icon && (
           <Flex
             align="center"
@@ -38,13 +33,11 @@ export const FeatureCard: React.FC<FeatureCardProps> = ({
             <Icon name={icon} size="md" color="inherit" aria-hidden />
           </Flex>
         )}
-        <Heading level={3} size="md" weight="semibold" color="default">
-          {title}
-        </Heading>
-        <Text size="sm" color="muted">
-          {description}
-        </Text>
-      </Stack>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
     </Card>
   )
 }
+
+FeatureCard.displayName = 'FeatureCard'

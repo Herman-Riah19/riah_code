@@ -5,12 +5,13 @@ import { Flex } from '@/components/atoms/Flex'
 import { Text } from '@/components/atoms/Text'
 import { Heading } from '@/components/atoms/Heading'
 import { Button } from '@/components/atoms/Button'
-import { Input } from '@/components/atoms/Input'
-import { Select } from '@/components/atoms/Select'
 import { Badge } from '@/components/atoms/Badge'
 import { Icon } from '@/components/atoms/Icon'
 import { Alert } from '@/components/molecules/Alert'
 import { StatCard } from '@/components/molecules/StatCard'
+import { ContentCard } from '@/components/molecules/ContentCard'
+import { SelectField } from '@/components/molecules/SelectField'
+import { TextField } from '@/components/molecules/TextField'
 import { TabBar, type TabBarItem } from '@/components/molecules/TabBar'
 import { TrainingDashboard } from '@/components/organisms/TrainingDashboard'
 import { TrainingCharts } from '@/components/organisms/TrainingCharts'
@@ -169,16 +170,8 @@ export function TrainingPage() {
         )}
 
         {activeTab === 'charts' && (
-          <Box className="rounded-xl border border-border bg-card p-6 shadow-sm">
-            <Flex align="start" justify="between" gap="md" className="mb-6">
-              <Stack spacing="xs">
-                <Heading level={2} size="lg" weight="semibold">
-                  Graphiques d'entrainement
-                </Heading>
-                <Text size="sm" color="muted">
-                  Visualisation temps reel des metriques (SSE + historique)
-                </Text>
-              </Stack>
+          <ContentCard title="Graphiques d'entrainement" description="Visualisation temps reel des metriques (SSE + historique)">
+            <Flex align="center" gap="md" className="mt-4">
               {activeJob && (
                 <Flex align="center" gap="md">
                   <Badge variant={isStreaming ? 'success' : 'muted'} size="sm" dot>
@@ -206,16 +199,18 @@ export function TrainingPage() {
                 </Stack>
               </Box>
             )}
-          </Box>
+          </ContentCard>
         )}
 
         {activeTab === 'jobs' && (
-          <Box className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-            <Box className="p-4 border-b border-border">
-              <Heading level={2} size="lg" weight="semibold">
-                Historique des entrainements
-              </Heading>
-            </Box>
+          <ContentCard
+            title="Historique des entrainements"
+            action={
+              <Button variant="ghost" size="sm" onClick={() => {}} leftIcon={<Icon name="refresh-cw-icon" size="sm" aria-hidden />}>
+                Actualiser
+              </Button>
+            }
+          >
             {isLoading ? (
               <Box className="p-8 text-center">
                 <Icon name="loader-icon" size="xl" color="accent" className="animate-spin mx-auto mb-2" aria-hidden />
@@ -341,17 +336,14 @@ export function TrainingPage() {
                 ))}
               </Box>
             )}
-          </Box>
+          </ContentCard>
         )}
 
         {activeTab === 'checkpoints' && (
-          <Box className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-            <Box className="p-4 border-b border-border flex align-center justify-between gap-md">
-              <Heading level={2} size="lg" weight="semibold">Checkpoints</Heading>
-              <Button variant="ghost" size="sm" onClick={loadCheckpoints} leftIcon={<Icon name="refresh-cw-icon" size="sm" aria-hidden />}>
-                Actualiser
-              </Button>
-            </Box>
+          <ContentCard title="Checkpoints">
+            <Button variant="ghost" size="sm" onClick={loadCheckpoints} leftIcon={<Icon name="refresh-cw-icon" size="sm" aria-hidden />}>
+              Actualiser
+            </Button>
             {checkpoints.length === 0 ? (
               <Box className="p-8 text-center">
                 <Icon name="hard-drive-icon" size="xl" color="muted" aria-hidden className="mx-auto mb-2" />
@@ -409,198 +401,173 @@ export function TrainingPage() {
                 ))}
               </Box>
             )}
-          </Box>
+          </ContentCard>
         )}
 
         {activeTab === 'evaluate' && (
-          <Box className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-            <Box className="p-4 border-b border-border">
-              <Heading level={2} size="lg" weight="semibold">Evaluation du modele</Heading>
-            </Box>
-            <Box className="p-6">
-              {activeJob ? (
-                <Stack spacing="lg">
-                  <Box>
-                    <Text size="sm" color="muted" className="mb-2">Prompt de test</Text>
-                    <Input
-                      value={evalPrompt}
-                      onChange={(e) => setFormField('evalPrompt', e.target.value)}
-                      placeholder="Entrez une question pour tester le modele..."
-                      className="w-full"
-                    />
-                  </Box>
-                  <Flex align="center" gap="md">
-                    <Button
-                      variant="primary"
-                      size="md"
-                      leftIcon={isEvaluating ? <Icon name="loader-icon" size="sm" aria-hidden className="animate-spin" /> : <Icon name="search-icon" size="sm" aria-hidden />}
-                      onClick={handleEvaluate}
-                      disabled={isEvaluating || !activeJob}
-                    >
-                      {isEvaluating ? 'Generation...' : 'Generer une reponse'}
-                    </Button>
-                    {evalResult && (
-                      <Badge variant="success" size="md" dot>
-                        Reponse generee ({evalResult.generatedTokens} tokens)
-                      </Badge>
-                    )}
-                  </Flex>
+          <ContentCard title="Evaluation du modele">
+            {activeJob ? (
+              <Stack spacing="lg">
+                <TextField
+                  label="Prompt de test"
+                  value={evalPrompt}
+                  onChange={(e) => setFormField('evalPrompt', e.target.value)}
+                  placeholder="Entrez une question pour tester le modele..."
+                />
+                <Flex align="center" gap="md">
+                  <Button
+                    variant="primary"
+                    size="md"
+                    leftIcon={isEvaluating ? <Icon name="loader-icon" size="sm" aria-hidden className="animate-spin" /> : <Icon name="search-icon" size="sm" aria-hidden />}
+                    onClick={handleEvaluate}
+                    disabled={isEvaluating || !activeJob}
+                  >
+                    {isEvaluating ? 'Generation...' : 'Generer une reponse'}
+                  </Button>
                   {evalResult && (
-                    <Box className="p-4 rounded-lg bg-muted/50 border border-border">
-                      <Flex align="center" justify="between" gap="md" className="mb-2">
-                        <Text size="sm" weight="semibold" color="muted">Reponse du modele</Text>
-                        <Text size="xs" color="muted" className="font-mono">
-                          Checkpoint: {evalResult.checkpointId}
-                        </Text>
-                      </Flex>
-                      <Text size="md" color="default" className="whitespace-pre-wrap font-mono">
-                        {evalResult.completion}
-                      </Text>
-                    </Box>
+                    <Badge variant="success" size="md" dot>
+                      Reponse generee ({evalResult.generatedTokens} tokens)
+                    </Badge>
                   )}
-                  <Box className="pt-4 border-t border-border">
-                    <Text size="sm" color="muted" className="mb-2">Suggestions de prompts d'evaluation</Text>
-                    <Flex wrap gap="sm">
-                      {[
-                        'Qu\'est-ce que l\'intelligence artificielle ?',
-                        'Explique la relativite generale simplement.',
-                        'Ecrire une fonction Python pour trier une liste.',
-                        'Quels sont les dangers du changement climatique ?',
-                        'Resume l\'histoire de France en 100 mots.',
-                      ].map((prompt) => (
-                        <Button
-                          key={prompt}
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setFormField('evalPrompt', prompt)}
-                          className="truncate max-w-[200px]"
-                        >
-                          {prompt}
-                        </Button>
-                      ))}
+                </Flex>
+                {evalResult && (
+                  <Box className="p-4 rounded-lg bg-muted/50 border border-border">
+                    <Flex align="center" justify="between" gap="md" className="mb-2">
+                      <Text size="sm" weight="semibold" color="muted">Reponse du modele</Text>
+                      <Text size="xs" color="muted" className="font-mono">
+                        Checkpoint: {evalResult.checkpointId}
+                      </Text>
                     </Flex>
+                    <Text size="md" color="default" className="whitespace-pre-wrap font-mono">
+                      {evalResult.completion}
+                    </Text>
                   </Box>
-                </Stack>
-              ) : (
-                <Box className="py-12 text-center">
-                  <Icon name="search-icon" size="xl" color="muted" aria-hidden className="mx-auto mb-2" />
-                  <Text size="lg" color="muted" weight="medium">Aucun job selectionne</Text>
-                  <Text size="sm" color="muted">Selectionnez un entrainement termine pour evaluer son modele.</Text>
+                )}
+                <Box className="pt-4 border-t border-border">
+                  <Text size="sm" color="muted" className="mb-2">Suggestions de prompts d'evaluation</Text>
+                  <Flex wrap gap="sm">
+                    {[
+                      'Qu\'est-ce que l\'intelligence artificielle ?',
+                      'Explique la relativite generale simplement.',
+                      'Ecrire une fonction Python pour trier une liste.',
+                      'Quels sont les dangers du changement climatique ?',
+                      'Resume l\'histoire de France en 100 mots.',
+                    ].map((prompt) => (
+                      <Button
+                        key={prompt}
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setFormField('evalPrompt', prompt)}
+                        className="truncate max-w-[200px]"
+                      >
+                        {prompt}
+                      </Button>
+                    ))}
+                  </Flex>
                 </Box>
-              )}
-            </Box>
-          </Box>
+              </Stack>
+            ) : (
+              <Box className="py-12 text-center">
+                <Icon name="search-icon" size="xl" color="muted" aria-hidden className="mx-auto mb-2" />
+                <Text size="lg" color="muted" weight="medium">Aucun job selectionne</Text>
+                <Text size="sm" color="muted">Selectionnez un entrainement termine pour evaluer son modele.</Text>
+              </Box>
+            )}
+          </ContentCard>
         )}
 
         {/* New Training Form - shown when no active job and on dashboard tab */}
         {activeTab === 'dashboard' && !activeJob && !isLoading && (
-          <Box className="rounded-xl border border-border bg-card p-6 shadow-sm">
-            <Heading level={2} size="lg" weight="semibold" className="mb-6">Nouvel entrainement</Heading>
+          <ContentCard title="Nouvel entrainement">
             <Stack spacing="lg">
               <Flex wrap gap="lg">
-                <Box className="flex-1 min-w-[200px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Preset d'architecture</Text>
-                  <Select
-                    value={preset}
-                    onChange={(e) => setFormField('preset', e.target.value)}
-                  >
-                    {PRESET_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </Select>
-                </Box>
-                <Box className="flex-1 min-w-[200px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Nom du modele</Text>
-                  <Input
-                    value={modelName}
-                    onChange={(e) => setFormField('modelName', e.target.value)}
-                    placeholder="default"
-                  />
-                </Box>
-                <Box className="flex-1 min-w-[150px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Precision</Text>
-                  <Select
-                    value={dtype}
-                    onChange={(e) => setFormField('dtype', e.target.value as 'fp32' | 'fp16' | 'bf16')}
-                  >
-                    {DTYPE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </Select>
-                </Box>
+                <SelectField
+                  label="Preset d'architecture"
+                  options={PRESET_OPTIONS}
+                  value={preset}
+                  onChange={(e) => setFormField('preset', e.target.value)}
+                  containerClassName="flex-1 min-w-[200px]"
+                />
+                <TextField
+                  label="Nom du modele"
+                  value={modelName}
+                  onChange={(e) => setFormField('modelName', e.target.value)}
+                  placeholder="default"
+                  containerClassName="flex-1 min-w-[200px]"
+                />
+                <SelectField
+                  label="Precision"
+                  options={DTYPE_OPTIONS}
+                  value={dtype}
+                  onChange={(e) => setFormField('dtype', e.target.value as 'fp32' | 'fp16' | 'bf16')}
+                  containerClassName="flex-1 min-w-[150px]"
+                />
               </Flex>
 
               <Flex wrap gap="lg">
-                <Box className="flex-1 min-w-[150px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Batch size</Text>
-                  <Input
-                    type="number"
-                    value={batchSize}
-                    onChange={(e) => setFormField('batchSize', parseInt(e.target.value) || 0)}
-                    min={1}
-                    max={4096}
-                  />
-                </Box>
-                <Box className="flex-1 min-w-[150px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Sequence length</Text>
-                  <Input
-                    type="number"
-                    value={seqLen}
-                    onChange={(e) => setFormField('seqLen', parseInt(e.target.value) || 0)}
-                    min={8}
-                    max={8192}
-                  />
-                </Box>
-                <Box className="flex-1 min-w-[150px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Max steps</Text>
-                  <Input
-                    type="number"
-                    value={maxSteps}
-                    onChange={(e) => setFormField('maxSteps', parseInt(e.target.value) || 0)}
-                    min={1}
-                    max={10_000_000}
-                  />
-                </Box>
-                <Box className="flex-1 min-w-[150px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Learning rate</Text>
-                  <Input
-                    type="number"
-                    step="0.000001"
-                    value={lr}
-                    onChange={(e) => setFormField('lr', parseFloat(e.target.value) || 0)}
-                    min={0}
-                  />
-                </Box>
+                <TextField
+                  label="Batch size"
+                  type="number"
+                  value={batchSize}
+                  onChange={(e) => setFormField('batchSize', parseInt(e.target.value) || 0)}
+                  min={1}
+                  max={4096}
+                  containerClassName="flex-1 min-w-[150px]"
+                />
+                <TextField
+                  label="Sequence length"
+                  type="number"
+                  value={seqLen}
+                  onChange={(e) => setFormField('seqLen', parseInt(e.target.value) || 0)}
+                  min={8}
+                  max={8192}
+                  containerClassName="flex-1 min-w-[150px]"
+                />
+                <TextField
+                  label="Max steps"
+                  type="number"
+                  value={maxSteps}
+                  onChange={(e) => setFormField('maxSteps', parseInt(e.target.value) || 0)}
+                  min={1}
+                  max={10_000_000}
+                  containerClassName="flex-1 min-w-[150px]"
+                />
+                <TextField
+                  label="Learning rate"
+                  type="number"
+                  step="0.000001"
+                  value={lr}
+                  onChange={(e) => setFormField('lr', parseFloat(e.target.value) || 0)}
+                  min={0}
+                  containerClassName="flex-1 min-w-[150px]"
+                />
               </Flex>
 
               <Flex wrap gap="lg">
-                <Box className="flex-1 min-w-[150px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Warmup steps</Text>
-                  <Input
-                    type="number"
-                    value={warmupSteps}
-                    onChange={(e) => setFormField('warmupSteps', parseInt(e.target.value) || 0)}
-                    min={0}
-                  />
-                </Box>
-                <Box className="flex-1 min-w-[150px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Eval interval</Text>
-                  <Input
-                    type="number"
-                    value={evalInterval}
-                    onChange={(e) => setFormField('evalInterval', parseInt(e.target.value) || 0)}
-                    min={0}
-                  />
-                </Box>
-                <Box className="flex-1 min-w-[150px]">
-                  <Text size="sm" color="muted" className="mb-1 block">Checkpoint interval</Text>
-                  <Input
-                    type="number"
-                    value={checkpointInterval}
-                    onChange={(e) => setFormField('checkpointInterval', parseInt(e.target.value) || 0)}
-                    min={0}
-                  />
-                </Box>
+                <TextField
+                  label="Warmup steps"
+                  type="number"
+                  value={warmupSteps}
+                  onChange={(e) => setFormField('warmupSteps', parseInt(e.target.value) || 0)}
+                  min={0}
+                  containerClassName="flex-1 min-w-[150px]"
+                />
+                <TextField
+                  label="Eval interval"
+                  type="number"
+                  value={evalInterval}
+                  onChange={(e) => setFormField('evalInterval', parseInt(e.target.value) || 0)}
+                  min={0}
+                  containerClassName="flex-1 min-w-[150px]"
+                />
+                <TextField
+                  label="Checkpoint interval"
+                  type="number"
+                  value={checkpointInterval}
+                  onChange={(e) => setFormField('checkpointInterval', parseInt(e.target.value) || 0)}
+                  min={0}
+                  containerClassName="flex-1 min-w-[150px]"
+                />
               </Flex>
 
               <Box className="p-4 rounded-lg bg-muted/50 border border-border">
@@ -618,7 +585,7 @@ export function TrainingPage() {
                       </Box>
                       <Box className="flex items-center gap-1">
                         <Icon name="target-icon" size="xs" color="muted" aria-hidden />
-                        <Text as="span">Objectif 1B+: <Text as="span" weight="medium" className="font-mono">{formatBillionProgress(batchSize, seqLen, maxSteps)}</Text></Text>
+                        <Text as="span">Couverture 1B+ tokens: <Text as="span" weight="medium" className="font-mono">{formatBillionProgress(batchSize, seqLen, maxSteps)}</Text></Text>
                       </Box>
                     </Flex>
                   </Stack>
@@ -636,7 +603,7 @@ export function TrainingPage() {
                 {isSubmitting ? 'Initialisation...' : 'Lancer l\'entrainement'}
               </Button>
             </Stack>
-          </Box>
+          </ContentCard>
         )}
       </Stack>
     </Box>

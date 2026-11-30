@@ -3,7 +3,7 @@
 
 import pytest
 
-from apps.modules.corpus.pipelines.baseScraper import BaseScraper, ScrapeResult
+from apps.modules.corpus.tools.baseScraper import BaseScraper, ScrapeResult
 
 
 class TestPipelines:

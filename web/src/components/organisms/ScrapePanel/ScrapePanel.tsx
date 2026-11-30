@@ -6,10 +6,11 @@ import { Text } from '@/components/atoms/Text'
 import { Heading } from '@/components/atoms/Heading'
 import { Divider } from '@/components/atoms/Divider'
 import { Button } from '@/components/atoms/Button'
-import { Input } from '@/components/atoms/Input'
-import { Select } from '@/components/atoms/Select'
 import { Icon } from '@/components/atoms/Icon'
 import { ToggleGroup, type ToggleOption } from '@/components/molecules/ToggleGroup'
+import { SelectField } from '@/components/molecules/SelectField'
+import { TextField } from '@/components/molecules/TextField'
+import { ContentCard } from '@/components/molecules/ContentCard'
 import type { ScrapeSource } from '@/types/corpus'
 
 export interface ScrapePanelProps {
@@ -49,12 +50,7 @@ export const ScrapePanel: React.FC<ScrapePanelProps> = ({
   const allLanguages = availableLanguages.length > 0 ? availableLanguages : ['fr', 'en']
 
   return (
-    <Box
-      className={[
-        'rounded-xl border border-border bg-card p-6 shadow-sm',
-        className,
-      ].filter(Boolean).join(' ')}
-    >
+    <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
       <Stack spacing="md">
         <Stack spacing="sm">
           <Heading level={2} size="lg" weight="semibold" color="default">
@@ -109,47 +105,35 @@ export const ScrapePanel: React.FC<ScrapePanelProps> = ({
           <Divider className="my-4" />
 
           <Flex gap="md" wrap className="items-end">
-            <Box className="flex-1 min-w-[200px]">
-              <Text size="sm" weight="semibold" color="default" className="mb-1 block">
-                Langue principale
-              </Text>
-              <Select
-                value={language}
-                onChange={(e) => onLanguageChange(e.currentTarget.value)}
-                disabled={isDisabled}
-              >
-                {allLanguages.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang.toUpperCase()}
-                  </option>
-                ))}
-              </Select>
-            </Box>
+            <SelectField
+              label="Langue principale"
+              options={allLanguages.map((lang) => ({
+                value: lang,
+                label: lang.toUpperCase(),
+              }))}
+              value={language}
+              onChange={(e) => onLanguageChange(e.currentTarget.value)}
+              disabled={isDisabled}
+              containerClassName="flex-1 min-w-[200px]"
+            />
 
-            <Box className="flex-1 min-w-[200px]">
-              <Flex align="center" justify="between" className="mb-1">
-                <Text size="sm" weight="semibold" color="default">
-                  Documents max par langue
-                </Text>
-                <Text size="xs" color="muted">
-                  {maxDocuments.toLocaleString('fr-FR')}
-                </Text>
-              </Flex>
-              <Input
-                type="number"
-                value={maxDocuments}
-                onChange={(e) =>
-                  onMaxDocumentsChange(
-                    Math.max(1, Math.min(1000000, parseInt(e.currentTarget.value) || 1))
-                  )
-                }
-                disabled={isDisabled}
-                min={1}
-                max={1000000}
-                step={100}
-                size="md"
-              />
-            </Box>
+            <TextField
+              label="Documents max par langue"
+              helperText={maxDocuments.toLocaleString('fr-FR')}
+              type="number"
+              value={maxDocuments}
+              onChange={(e) =>
+                onMaxDocumentsChange(
+                  Math.max(1, Math.min(1000000, parseInt(e.currentTarget.value) || 1))
+                )
+              }
+              disabled={isDisabled}
+              min={1}
+              max={1000000}
+              step={100}
+              size="md"
+              containerClassName="flex-1 min-w-[200px]"
+            />
           </Flex>
 
           <Divider className="my-4" />
@@ -168,6 +152,6 @@ export const ScrapePanel: React.FC<ScrapePanelProps> = ({
           </Flex>
         </Stack>
       </Stack>
-    </Box>
+    </ContentCard>
   )
 }

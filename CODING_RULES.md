@@ -1,5 +1,10 @@
 # CODING RULES — Backend Python & Machine Learning
 
+> **Source canonique des règles :** [documentation/rules/backendRules.md](documentation/rules/backendRules.md).
+> Ce fichier historique est conservé comme point d'entrée de compatibilité. Pour toute
+> nouvelle règle, correction ou décision d'architecture, modifier la documentation
+> canonique; en cas de divergence, elle prévaut.
+
 Ce document définit les règles, conventions et standards d'architecture pour le développement de la partie backend Python et du pipeline Machine Learning de **Riah Code**.
 
 ---

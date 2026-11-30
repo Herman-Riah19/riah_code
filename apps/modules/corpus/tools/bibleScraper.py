@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/bibleScraper.py
+# apps/modules/corpus/tools/bibleScraper.py
 """Bible scraper - collects public domain Bible texts for training corpora.
 
 Bible chapters are downloaded from the public-domain datasets maintained by

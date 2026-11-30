@@ -5,6 +5,7 @@ import { Flex } from '@/components/atoms/Flex'
 import { Text } from '@/components/atoms/Text'
 import { Heading } from '@/components/atoms/Heading'
 import { Button } from '@/components/atoms/Button'
+import { ContentCard } from '@/components/molecules/ContentCard'
 
 export interface CallToActionAction {
   label: string
@@ -33,7 +34,7 @@ export const CallToAction: React.FC<CallToActionProps> = ({
       as="section"
       className={['px-4 py-16 sm:px-6 lg:px-8', className].filter(Boolean).join(' ')}
     >
-      <Box className="mx-auto max-w-4xl rounded-2xl border border-border bg-card px-6 py-12 text-center shadow-sm sm:px-12">
+      <ContentCard className="mx-auto max-w-4xl px-6 py-12 text-center shadow-sm sm:px-12">
         <Stack align="center" spacing="sm">
           <Heading level={2} size="2xl" weight="bold" color="default">
             {title}
@@ -63,7 +64,7 @@ export const CallToAction: React.FC<CallToActionProps> = ({
             </Text>
           )}
         </Stack>
-      </Box>
+      </ContentCard>
     </Box>
   )
 }

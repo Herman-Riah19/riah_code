@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/htmlCleaner.py
+# apps/modules/corpus/tools/htmlCleaner.py
 """Convert HTML pages to plain text without third-party dependencies."""
 
 from __future__ import annotations

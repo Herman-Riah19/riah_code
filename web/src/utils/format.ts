@@ -8,6 +8,7 @@ const BYTE_UNITS = ['o', 'Ko', 'Mo', 'Go', 'To'] as const
 
 export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return '0'
+  if (value !== 0 && Math.abs(value) < 0.001) return value.toExponential(2)
   return NUMBER_FORMATTER.format(value)
 }
 

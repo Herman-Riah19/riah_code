@@ -10,8 +10,8 @@ import pytest
 import torch
 from tinyShards import makeTokenDocuments, writeTinyShard, writeTokenShard
 
-from apps.modules.model.pipelines import shardedDataset
-from apps.modules.model.pipelines.shardedDataset import ShardedTokenDataset
+from apps.modules.model.tools import shardedDataset
+from apps.modules.model.tools.shardedDataset import ShardedTokenDataset
 
 
 def collect(dataset: ShardedTokenDataset) -> list[dict[str, torch.Tensor]]:

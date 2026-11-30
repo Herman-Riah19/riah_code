@@ -12,7 +12,7 @@ from ...shared.kernel.exceptions import ResourceNotFoundError
 from ...shared.kernel.job import Job, JobRepository, JobStatus, JobType
 from ...shared.kernel.workerPool import WorkerPool
 from ..models.corpusModel import CorpusStats, PipelineConfig, PipelineResult
-from ..pipelines.pipelineOrchestrator import PipelineOrchestrator
+from ..pipelines.orchestratorPipeline import PipelineOrchestrator
 from ..repositories.corpusRepository import CorpusRepository
 
 

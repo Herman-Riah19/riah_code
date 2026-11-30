@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/valtortaScraper.py
+# apps/modules/corpus/tools/valtortaScraper.py
 """Maria Valtorta scraper - collects the French revelations from the
 public maria-valtorta.org website.
 

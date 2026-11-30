@@ -3,7 +3,10 @@ import { Stack } from '@/components/atoms/Stack'
 import { Flex } from '@/components/atoms/Flex'
 import { Text } from '@/components/atoms/Text'
 import { Heading } from '@/components/atoms/Heading'
+import { Button } from '@/components/atoms/Button'
 import { Divider } from '@/components/atoms/Divider'
+import { ContentCard } from '@/components/molecules/ContentCard'
+import { StatTile } from '@/components/molecules/StatTile'
 import { JobMonitor } from '@/components/organisms/JobMonitor'
 import { TrainingCharts } from '@/components/organisms/TrainingCharts'
 import type { TrainingJob, TrainingHistoryEntry } from '@/types/training'
@@ -25,8 +28,12 @@ const TRAIN_PROGRESS_LABELS: Record<string, string> = {
   epoch: 'Epoch',
   progress: 'Progression',
   loss: 'Loss (train)',
+  perplexity: 'Perplexite',
   bestValLoss: 'Best Val Loss',
   tokensSeen: 'Tokens vus',
+  tokensPerSecond: 'Debit (tok/s)',
+  elapsedSeconds: 'Duree (s)',
+  etaSeconds: 'Temps restant (s)',
   learningRate: 'Learning rate',
 }
 
@@ -53,7 +60,7 @@ export function TrainingDashboard({
 }: TrainingDashboardProps) {
   if (!job) {
     return (
-      <Box className={['rounded-xl border border-border bg-card p-8 shadow-sm text-center', className].filter(Boolean).join(' ')}>
+      <ContentCard className={['p-8 text-center', className].filter(Boolean).join(' ')}>
         <Stack spacing="md" align="center">
           <Heading level={2} size="xl" color="muted">
             Aucun entrainement en cours
@@ -62,17 +69,12 @@ export function TrainingDashboard({
             Lancez un nouvel entrainement ou selectionnez un job existant pour voir les metriques en temps reel.
           </Text>
           {onStart && (
-            <Box as="button"
-              onClick={onStart}
-              className="mt-4 px-6 py-3 rounded-lg bg-accent text-accent-foreground font-medium hover:bg-accent/90 transition-colors cursor-pointer"
-              role="button"
-              tabIndex={0}
-            >
+            <Button onClick={onStart} className="mt-4">
               Demarrer un entrainement
-            </Box>
+            </Button>
           )}
         </Stack>
-      </Box>
+      </ContentCard>
     )
   }
 
@@ -86,9 +88,7 @@ export function TrainingDashboard({
   }
 
   return (
-    <Box
-      className={['rounded-xl border border-border bg-card shadow-sm overflow-hidden', className].filter(Boolean).join(' ')}
-    >
+    <ContentCard className={['overflow-hidden', className].filter(Boolean).join(' ')}>
       {/* Header with JobMonitor */}
       <JobMonitor
         job={monitorableJob}
@@ -115,15 +115,9 @@ export function TrainingDashboard({
               </Text>
             </Flex>
             {isActive && onCancel && (
-              <Box
-                as="button"
-                onClick={onCancel}
-                className="px-3 py-1.5 rounded-md bg-red-100 text-red-700 text-sm font-medium hover:bg-red-200 transition-colors cursor-pointer"
-                role="button"
-                tabIndex={0}
-              >
+              <Button variant="danger" size="sm" onClick={onCancel}>
                 Annuler
-              </Box>
+              </Button>
             )}
           </Flex>
         </Box>
@@ -178,7 +172,7 @@ export function TrainingDashboard({
                 </Text>
               </Box>
               <Box className="flex items-center gap-2">
-                <Text color="muted">Objectif 1B+ questions:</Text>
+                <Text color="muted">Couverture 1B+ tokens:</Text>
                 <Text weight="medium" className="font-mono text-accent">
                   {formatBillionTarget(job.config.trainingConfig)}
                 </Text>
@@ -188,8 +182,8 @@ export function TrainingDashboard({
         </Box>
       )}
 
-      {/* Model performance panel */}
-      {(job.result || (job.status === 'completed' && job.progress.bestValLoss !== null)) && (
+      {/* Model performance panel (live while running, consolidated when finished) */}
+      {(job.progress.step > 0 || job.result !== null) && (
         <Box className="px-6 pb-6">
           <Divider className="my-4" />
           <Stack spacing="md">
@@ -197,44 +191,62 @@ export function TrainingDashboard({
               Performance du modele
             </Heading>
             <Flex wrap gap="lg" className="text-sm">
-              <Box className="flex flex-col gap-1 p-3 rounded-lg bg-muted/50 min-w-[160px]">
-                <Text size="xs" color="muted" weight="semibold">Perplexite (train)</Text>
-                <Text size="xl" weight="bold" color="default" className="font-mono">
-                  {job.progress.loss !== null ? Math.exp(job.progress.loss).toFixed(2) : 'N/A'}
-                </Text>
-              </Box>
-              <Box className="flex flex-col gap-1 p-3 rounded-lg bg-muted/50 min-w-[160px]">
-                <Text size="xs" color="muted" weight="semibold">Perplexite (val)</Text>
-                <Text size="xl" weight="bold" color="default" className="font-mono">
-                  {job.progress.bestValLoss !== null ? Math.exp(job.progress.bestValLoss).toFixed(2) : 'N/A'}
-                </Text>
-              </Box>
-              <Box className="flex flex-col gap-1 p-3 rounded-lg bg-muted/50 min-w-[160px]">
-                <Text size="xs" color="muted" weight="semibold">Loss final</Text>
-                <Text size="xl" weight="bold" color="default" className="font-mono">
-                  {job.result?.finalLoss !== undefined && job.result?.finalLoss !== null
-                    ? job.result.finalLoss.toFixed(4)
-                    : job.progress.loss?.toFixed(4) ?? 'N/A'}
-                </Text>
-              </Box>
-              <Box className="flex flex-col gap-1 p-3 rounded-lg bg-muted/50 min-w-[160px]">
-                <Text size="xs" color="muted" weight="semibold">Steps effectues</Text>
-                <Text size="xl" weight="bold" color="default" className="font-mono">
-                  {job.result?.steps ?? job.progress.step}
-                </Text>
-              </Box>
-              <Box className="flex flex-col gap-1 p-3 rounded-lg bg-muted/50 min-w-[160px]">
-                <Text size="xs" color="muted" weight="semibold">Tokens totaux</Text>
-                <Text size="xl" weight="bold" color="default" className="font-mono">
-                  {formatNumber(job.result?.tokensSeen ?? job.progress.tokensSeen)}
-                </Text>
-              </Box>
-              <Box className="flex flex-col gap-1 p-3 rounded-lg bg-muted/50 min-w-[160px]">
-                <Text size="xs" color="muted" weight="semibold">Duree</Text>
-                <Text size="xl" weight="bold" color="default" className="font-mono">
-                  {job.result?.elapsedSeconds ? formatDuration(job.result.elapsedSeconds) : 'N/A'}
-                </Text>
-              </Box>
+              <StatTile
+                label="Perplexite (train)"
+                value={formatPerplexity(job.progress.perplexity, job.progress.loss)}
+                valueSize="xl"
+                className="min-w-[160px]"
+              />
+              <StatTile
+                label="Perplexite (val)"
+                value={formatPerplexity(null, job.progress.bestValLoss)}
+                valueSize="xl"
+                className="min-w-[160px]"
+              />
+              <StatTile
+                label="Loss final"
+                value={job.result?.finalLoss !== undefined && job.result?.finalLoss !== null
+                  ? job.result.finalLoss.toFixed(4)
+                  : job.progress.loss?.toFixed(4) ?? 'N/A'}
+                valueSize="xl"
+                className="min-w-[160px]"
+              />
+              <StatTile
+                label="Steps effectues"
+                value={formatNumber(job.result?.steps ?? job.progress.step)}
+                valueSize="xl"
+                className="min-w-[160px]"
+              />
+              <StatTile
+                label="Tokens totaux"
+                value={formatNumber(job.result?.tokensSeen ?? job.progress.tokensSeen)}
+                valueSize="xl"
+                className="min-w-[160px]"
+              />
+              <StatTile
+                label="Debit"
+                value={job.progress.tokensPerSecond
+                  ? `${formatNumber(Math.round(job.progress.tokensPerSecond))} tok/s`
+                  : 'N/A'}
+                valueSize="xl"
+                className="min-w-[160px]"
+              />
+              <StatTile
+                label="Duree"
+                value={job.result?.elapsedSeconds
+                  ? formatDuration(job.result.elapsedSeconds)
+                  : job.progress.elapsedSeconds
+                    ? formatDuration(job.progress.elapsedSeconds)
+                    : 'N/A'}
+                valueSize="xl"
+                className="min-w-[160px]"
+              />
+              <StatTile
+                label="Temps restant (est.)"
+                value={job.progress.etaSeconds ? formatDuration(job.progress.etaSeconds) : 'N/A'}
+                valueSize="xl"
+                className="min-w-[160px]"
+              />
             </Flex>
           </Stack>
         </Box>
@@ -245,15 +257,16 @@ export function TrainingDashboard({
         <Divider className="my-4" />
         <Stack spacing="md">
           <Heading level={3} size="md" weight="semibold">
-            Evaluation Q&R (1B+ questions)
+            Evaluation qualitative
           </Heading>
           <Text size="sm" color="muted">
-            Panel d'evaluation sur un large jeu de questions-reponses pour mesurer l'evolution des capacites.
-            Disponible apres la premiere evaluation (evalInterval steps).
+            Genere un echantillon de texte a partir du meilleur checkpoint du job
+            pour juger visuellement la progression du modele. La perplexite et le
+            debit mesures sont affiches dans le panneau de performance ci-dessus.
           </Text>
         </Stack>
       </Box>
-    </Box>
+    </ContentCard>
   )
 }
 
@@ -281,6 +294,19 @@ function formatBillionTarget(config: TrainingJob['config']['trainingConfig']): s
   const totalTokens = tokensPerStep * totalSteps
   const billions = totalTokens / 1e9
   return billions >= 1 ? `${billions.toFixed(1)}B` : `${(billions * 1000).toFixed(0)}M`
+}
+
+function formatPerplexity(
+  perplexity: number | null | undefined,
+  loss: number | null | undefined,
+): string {
+  if (perplexity !== null && perplexity !== undefined && Number.isFinite(perplexity)) {
+    return perplexity.toFixed(2)
+  }
+  if (loss !== null && loss !== undefined && Number.isFinite(loss)) {
+    return Math.exp(loss).toFixed(2)
+  }
+  return 'N/A'
 }
 
 function formatDuration(seconds: number): string {

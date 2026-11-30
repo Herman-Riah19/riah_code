@@ -21,17 +21,17 @@ from ..models.corpusModel import (
     ScrapeSourceDescription,
     WikiScraperConfig,
 )
-from ..pipelines.baseScraper import BaseScraper
-from ..pipelines.bibleScraper import BibleScraper
-from ..pipelines.deduplicator import Deduplicator
-from ..pipelines.htmlCleaner import HtmlCleaner
-from ..pipelines.markdownExporter import MarkdownExporter
-from ..pipelines.pipelineOrchestrator import PipelineOrchestrator
-from ..pipelines.qualityFilter import QualityFilter
-from ..pipelines.shardWriter import ShardWriter
-from ..pipelines.textNormalizer import TextNormalizer
-from ..pipelines.valtortaScraper import ValtortaScraper
-from ..pipelines.wikiScraper import WikiScraper
+from ..pipelines.orchestratorPipeline import PipelineOrchestrator
+from ..tools.baseScraper import BaseScraper
+from ..tools.bibleScraper import BibleScraper
+from ..tools.deduplicator import Deduplicator
+from ..tools.htmlCleaner import HtmlCleaner
+from ..tools.markdownExporter import MarkdownExporter
+from ..tools.qualityFilter import QualityFilter
+from ..tools.shardWriter import ShardWriter
+from ..tools.textNormalizer import TextNormalizer
+from ..tools.valtortaScraper import ValtortaScraper
+from ..tools.wikiScraper import WikiScraper
 from ..repositories.corpusRepository import CorpusRepository
 from ..services.corpusService import CorpusService
 

@@ -11,8 +11,12 @@ export interface TrainingProgress {
   maxSteps: number
   progress: number
   loss: number | null
+  perplexity?: number | null
   bestValLoss: number | null
   tokensSeen: number
+  tokensPerSecond?: number
+  elapsedSeconds?: number
+  etaSeconds?: number | null
   learningRate: number
   cancelled: boolean
 }
@@ -22,6 +26,8 @@ export interface TrainingHistoryEntry {
   step: number
   epoch: number
   learningRate: number
+  tokensSeen?: number
+  tokensPerSecond?: number
   'train/loss'?: number
   'val/valLoss'?: number
   [key: string]: unknown

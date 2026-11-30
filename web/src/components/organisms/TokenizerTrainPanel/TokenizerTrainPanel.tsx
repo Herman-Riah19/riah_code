@@ -6,10 +6,10 @@ import { Text } from '@/components/atoms/Text'
 import { Heading } from '@/components/atoms/Heading'
 import { Divider } from '@/components/atoms/Divider'
 import { Button } from '@/components/atoms/Button'
-import { Input } from '@/components/atoms/Input'
 import { Icon } from '@/components/atoms/Icon'
 import { ToggleGroup, type ToggleOption } from '@/components/molecules/ToggleGroup'
-import { Textfield } from '@/components/molecules/Textfield'
+import { ContentCard } from '@/components/molecules/ContentCard'
+import { TextField } from '@/components/molecules/TextField'
 
 export interface TokenizerTrainPanelProps {
   vocabSize: number
@@ -57,12 +57,7 @@ export const TokenizerTrainPanel: React.FC<TokenizerTrainPanelProps> = ({
   ).map((language) => ({ value: language, label: language.toUpperCase() }))
 
   return (
-    <Box
-      className={[
-        'rounded-xl border border-border bg-card p-6 shadow-sm',
-        className,
-      ].filter(Boolean).join(' ')}
-    >
+    <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
       <Stack spacing="md">
         <Stack spacing="sm">
           <Heading level={2} size="lg" weight="semibold" color="default">
@@ -76,61 +71,49 @@ export const TokenizerTrainPanel: React.FC<TokenizerTrainPanelProps> = ({
         <Divider className="mb-2" />
 
         <Box className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Textfield
+          <TextField
             label="Taille du vocabulaire"
-          >
-            <Input
-              type="number"
-              value={vocabSize}
-              min={256}
-              max={200000}
-              step={1000}
-              disabled={isDisabled}
-              onChange={(event) => clampNumber(event.currentTarget.value, 256, 200000, onVocabSizeChange)}
-            />
-          </Textfield>
+            type="number"
+            value={vocabSize}
+            min={256}
+            max={200000}
+            step={1000}
+            disabled={isDisabled}
+            onChange={(event) => clampNumber(event.currentTarget.value, 256, 200000, onVocabSizeChange)}
+          />
 
-          <Textfield
+          <TextField
             label="Frequence minimale"
-          >
-            <Input
-              type="number"
-              value={minFrequency}
-              min={1}
-              max={100}
-              disabled={isDisabled}
-              onChange={(event) => clampNumber(event.currentTarget.value, 1, 100, onMinFrequencyChange)}
-            />
-          </Textfield>
+            type="number"
+            value={minFrequency}
+            min={1}
+            max={100}
+            disabled={isDisabled}
+            onChange={(event) => clampNumber(event.currentTarget.value, 1, 100, onMinFrequencyChange)}
+          />
 
-          <Textfield
+          <TextField
             label="Echantillon du corpus"
-          >
-            <Input
-              type="number"
-              value={corpusSampleSize}
-              min={1}
-              max={1000000}
-              step={1000}
-              disabled={isDisabled}
-              onChange={(event) =>
-                clampNumber(event.currentTarget.value, 1, 1000000, onCorpusSampleSizeChange)
-              }
-            />
-          </Textfield>
+            type="number"
+            value={corpusSampleSize}
+            min={1}
+            max={1000000}
+            step={1000}
+            disabled={isDisabled}
+            onChange={(event) =>
+              clampNumber(event.currentTarget.value, 1, 1000000, onCorpusSampleSizeChange)
+            }
+          />
 
-          <Textfield
+          <TextField
             label="Threads"
-          >
-            <Input
-              type="number"
-              value={numThreads}
-              min={1}
-              max={64}
-              disabled={isDisabled}
-              onChange={(event) => clampNumber(event.currentTarget.value, 1, 64, onNumThreadsChange)}
-            />
-          </Textfield>
+            type="number"
+            value={numThreads}
+            min={1}
+            max={64}
+            disabled={isDisabled}
+            onChange={(event) => clampNumber(event.currentTarget.value, 1, 64, onNumThreadsChange)}
+          />
         </Box>
 
         <Divider className="my-2" />
@@ -166,6 +149,6 @@ export const TokenizerTrainPanel: React.FC<TokenizerTrainPanelProps> = ({
           </Button>
         </Flex>
       </Stack>
-    </Box>
+    </ContentCard>
   )
 }

@@ -1,4 +1,4 @@
-# apps/modules/corpus/pipelines/baseScraper.py
+# apps/modules/corpus/tools/baseScraper.py
 """Abstract contract implemented by every corpus source scraper."""
 
 from __future__ import annotations

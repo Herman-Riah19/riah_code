@@ -8,6 +8,7 @@ import { Badge } from '@/components/atoms/Badge'
 import { Divider } from '@/components/atoms/Divider'
 import { Icon } from '@/components/atoms/Icon'
 import { EmptyState } from '@/components/molecules/EmptyState'
+import { ContentCard } from '@/components/molecules/ContentCard'
 import { StatTile } from '@/components/molecules/StatTile'
 import { formatDate, formatNumber } from '@/utils/format'
 import type { TokenizerVocabInfo } from '@/types/tokenizer'
@@ -24,12 +25,7 @@ export const TokenizerInfoPanel: React.FC<TokenizerInfoPanelProps> = ({
   className,
 }) => {
   return (
-    <Box
-      className={[
-        'rounded-xl border border-border bg-card p-6 shadow-sm',
-        className,
-      ].filter(Boolean).join(' ')}
-    >
+    <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
       <Stack spacing="md">
         <Flex align="start" justify="between" gap="md" wrap>
           <Flex align="center" gap="sm">
@@ -146,6 +142,6 @@ export const TokenizerInfoPanel: React.FC<TokenizerInfoPanelProps> = ({
           </Stack>
         )}
       </Stack>
-    </Box>
+    </ContentCard>
   )
 }

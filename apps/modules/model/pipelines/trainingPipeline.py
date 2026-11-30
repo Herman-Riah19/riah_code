@@ -1,4 +1,4 @@
-# apps/modules/model/pipelines/trainingLoop.py
+# apps/modules/model/pipelines/trainingPipeline.py
 """Training loop with mixed precision, gradient accumulation and checkpointing."""
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ from torch.nn.utils import clip_grad_norm_
 
 from ..models.trainingModel import Checkpoint, TrainingConfig, TrainingResult
 from ..repositories.checkpointRepository import CheckpointRepository
-from .shardedDataset import ShardedTokenDataset
-from .trainingSetup import Lion, TrainingSetup
+from ..tools.shardedDataset import ShardedTokenDataset
+from ..tools.trainingSetup import Lion, TrainingSetup
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from apps.modules.tokenizer.models.tokenizerModel import BPETokenizer
@@ -97,6 +97,9 @@ class TrainingLoop:
         self.history: list[dict[str, Any]] = []
         self.cancelToken = CancellationToken()
         self.logFile = Path(config.checkpointDir) / "training_log.jsonl"
+        self._runStartedAt: float | None = None
+        self._runStartStep = 0
+        self._runStartTokens = 0
 
     # ------------------------------------------------------------------ setup
 
@@ -122,6 +125,9 @@ class TrainingLoop:
         if self.trainLoader is None:
             raise ValueError("Aucun shard d'entrainement fourni")
         startedAt = time.perf_counter()
+        self._runStartedAt = startedAt
+        self._runStartStep = self.step
+        self._runStartTokens = self.tokensSeen
         self._model.train()
         dataIterator = self._newEpochIterator()
         accumulation = max(1, self._config.gradientAccumulationSteps)
@@ -386,17 +392,46 @@ class TrainingLoop:
         """Return the live training state, suitable for `Job.progress`."""
         maxSteps = max(1, self._config.maxSteps)
         bestValLoss = self.bestValLoss if math.isfinite(self.bestValLoss) else None
+        elapsedSeconds = self._runElapsedSeconds()
+        tokensPerSecond = self._currentTokensPerSecond()
+        stepsPerSecond = (
+            (self.step - self._runStartStep) / elapsedSeconds if elapsedSeconds > 0 else 0.0
+        )
+        remainingSteps = max(0, self._config.maxSteps - self.step)
+        etaSeconds = remainingSteps / stepsPerSecond if stepsPerSecond > 0 else None
+        loss = self.lastLoss
+        perplexity = (
+            math.exp(loss) if loss is not None and math.isfinite(loss) and loss < 700 else None
+        )
         return {
             "step": self.step,
             "epoch": self.epoch,
             "maxSteps": self._config.maxSteps,
             "progress": min(1.0, self.step / maxSteps),
-            "loss": self.lastLoss,
+            "loss": loss,
+            "perplexity": perplexity,
             "bestValLoss": bestValLoss,
             "tokensSeen": self.tokensSeen,
+            "tokensPerSecond": tokensPerSecond,
+            "elapsedSeconds": elapsedSeconds,
+            "etaSeconds": etaSeconds,
             "learningRate": float(self.optimizer.param_groups[0]["lr"]),
             "cancelled": self.cancelled,
         }
+
+    def _runElapsedSeconds(self) -> float:
+        """Seconds elapsed since the current `train()` call started."""
+        if self._runStartedAt is None:
+            return 0.0
+        return max(0.0, time.perf_counter() - self._runStartedAt)
+
+    def _currentTokensPerSecond(self) -> float:
+        """Throughput measured over the current run (resumes excluded)."""
+        elapsedSeconds = self._runElapsedSeconds()
+        if elapsedSeconds <= 0:
+            return 0.0
+        runTokens = max(0, self.tokensSeen - self._runStartTokens)
+        return runTokens / elapsedSeconds
 
     def _notifyProgress(self) -> None:
         """Push a progress snapshot to the owning service, if any."""
@@ -417,6 +452,8 @@ class TrainingLoop:
             "step": self.step,
             "epoch": self.epoch,
             "learningRate": float(self.optimizer.param_groups[0]["lr"]),
+            "tokensSeen": self.tokensSeen,
+            "tokensPerSecond": round(self._currentTokensPerSecond(), 2),
             **{f"{prefix}/{key}": value for key, value in metrics.items()},
         }
         self.history.append(entry)

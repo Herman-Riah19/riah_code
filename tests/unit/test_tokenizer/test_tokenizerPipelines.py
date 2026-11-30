@@ -13,8 +13,8 @@ from apps.modules.corpus.models.corpusModel import CleanDocument
 from apps.modules.corpus.repositories.corpusRepository import CorpusRepository
 from apps.modules.shared.kernel.exceptions import ValidationError
 from apps.modules.tokenizer.models.tokenizerModel import TokenizerConfig
-from apps.modules.tokenizer.pipelines.corpusEncoder import CorpusEncoder
-from apps.modules.tokenizer.pipelines.tokenizerTrainer import TokenizerTrainer
+from apps.modules.tokenizer.pipelines.corpusEncoderPipeline import CorpusEncoder
+from apps.modules.tokenizer.pipelines.tokenizerTrainerPipeline import TokenizerTrainer
 
 
 def makeCleanDocument(

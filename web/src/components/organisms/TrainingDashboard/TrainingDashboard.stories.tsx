@@ -25,8 +25,12 @@ const mockProgress: TrainingProgress = {
   maxSteps: 100000,
   progress: 0.45,
   loss: 1.85,
+  perplexity: Math.exp(1.85),
   bestValLoss: 2.12,
   tokensSeen: 2_304_000_000,
+  tokensPerSecond: 19_800,
+  elapsedSeconds: 7_200,
+  etaSeconds: 8_800,
   learningRate: 1.2e-4,
   cancelled: false,
 }
@@ -35,6 +39,7 @@ const mockHistory: TrainingHistoryEntry[] = Array.from({ length: 500 }, (_, i) =
   step: (i + 1) * 10,
   epoch: Math.floor(i / 100),
   learningRate: 3e-4 * Math.min(1, (i + 1) / 2000) * (0.5 + 0.5 * Math.cos((Math.PI * i) / 5000)),
+  tokensPerSecond: 18_000 + Math.random() * 4_000,
   'train/loss': 4.5 * Math.exp(-(i + 1) / 5000) + 1.2 + Math.random() * 0.3,
   'val/valLoss': 4.8 * Math.exp(-(i + 1) / 5000) + 1.5 + Math.random() * 0.2,
 }))
