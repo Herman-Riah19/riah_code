@@ -48,6 +48,8 @@ export function CorpusPage() {
     error,
     selectedSources,
     setSelectedSources,
+    websiteUrls,
+    setWebsiteUrls,
     language,
     setLanguage,
     maxDocuments,
@@ -75,6 +77,10 @@ export function CorpusPage() {
   const totalDocuments = datasets.reduce((sum, d) => sum + d.documentCount, 0)
   const totalSize = datasets.reduce((sum, d) => sum + d.totalSizeBytes, 0)
   const activeJob = job?.status === 'pending' || job?.status === 'running'
+  const scrapeErrors = job?.progress.scrapeErrors ?? []
+  const scrapeWarning = scrapeErrors.length > 0
+    ? `${scrapeErrors.slice(0, 3).join(' • ')}${scrapeErrors.length > 3 ? ` • +${scrapeErrors.length - 3} autre(s)` : ''}`
+    : null
 
   const selectedSourceLabels = selectedSources
     .map((id) => sources.find((s) => s.id === id)?.label)
@@ -168,6 +174,14 @@ export function CorpusPage() {
 
       {activeTab === 'apercu' && (
         <Stack spacing="md">
+          {scrapeWarning && (
+            <Alert
+              variant="warning"
+              title="Collecte partielle"
+              message={scrapeWarning}
+            />
+          )}
+
           {/* Job Monitor - operational status with freshness */}
           {job && (
             <JobMonitor
@@ -186,6 +200,8 @@ export function CorpusPage() {
             sources={sources}
             selectedSources={selectedSources}
             onSourcesChange={setSelectedSources}
+            websiteUrls={websiteUrls}
+            onWebsiteUrlsChange={setWebsiteUrls}
             language={language}
             availableLanguages={availableLanguages}
             onLanguageChange={setLanguage}

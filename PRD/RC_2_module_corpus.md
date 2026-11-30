@@ -2,16 +2,57 @@
 
 ## 1. Objectifs
 
-Module **`corpus`** : Construire un corpus d'entraînement de haute qualité depuis sources ouvertes (Wikipedia, Bible, etc.) avec pipelines reproductibles et traçables.
+Module **`corpus`** : Construire un corpus d'entraînement de haute qualité à partir de plusieurs sources configurables : URL de sites web publics, Wikipedia, Bible et autres connecteurs dédiés. Chaque collecte est reproductible, traçable et soumise aux règles d'accès de sa source.
 
 **Sorties** :
-- `RawDocument` → JSONL brut (stockage immuable)
-- `CleanDocument` → Parquet nettoyé, partitionné
-- `ShardInfo` → Shards `.bin/.idx` (memmap uint16) + index SQLite
+- `RawDocument` → JSONL brut, conservé sans modification et attribué à sa source
+- `CleanDocument` → Parquet nettoyé, partitionné par langue et source
+- `ShardInfo` → shards `.bin/.idx` + index SQLite, prêts pour l'entraînement
 
 ---
 
-## 2. Structure Module `corpus`
+## 2. Sources et périmètre de collecte
+
+Une exécution peut combiner plusieurs sources prédéfinies et sites web. Les sources prédéfinies restent sélectionnées par leur identifiant dans `sources` ; les sites ajoutés par URL sont transmis dans `websiteSources`. Le tableau de bord permet d'ajouter et de retirer des URL avant le lancement.
+
+Types de sources pris en charge :
+- `website` : pages HTML publiques découvertes à partir d'une ou plusieurs URL de départ ; le scraper générique suit les liens autorisés selon les limites configurées.
+- `wikipedia` : connecteur spécialisé, avec dump ou API.
+- `bible` : connecteur spécialisé, selon les sources et licences configurées.
+
+Pour une source web, la collecte reste limitée aux hôtes des URL de départ ou aux domaines explicitement autorisés. Les URL de départ, domaines autorisés, règles d'inclusion/exclusion et limites de crawl sont configurables par source. Par défaut, le crawl est limité aux hôtes des URL de départ. Le scraper ne contourne ni authentification, ni paywall, ni mécanisme anti-bot. Les sites nécessitant du rendu JavaScript ou une intégration spécifique requièrent un connecteur dédié et ne sont pas garantis par le scraper HTML générique.
+
+Avant toute collecte, le système vérifie le schéma `http`/`https`, la validité des URL, les règles `robots.txt` et les limites de débit. Les redirections sont revalidées et ne peuvent pas élargir le périmètre autorisé. Les destinations réseau locales ou privées sont refusées afin d'empêcher l'accès à des ressources internes. Les erreurs d'une URL sont consignées sans interrompre les autres sources.
+
+L'utilisateur doit disposer des droits nécessaires pour collecter et réutiliser les contenus. La licence ou les conditions d'utilisation déclarées pour chaque source sont conservées dans les métadonnées et doivent être vérifiées avant l'utilisation du corpus pour l'entraînement.
+
+### Exemple de configuration API
+
+```json
+{
+  "sources": ["wikipedia"],
+  "websiteSources": [
+    {
+      "name": "Documentation française",
+      "urls": ["https://docs.example.org/guide/"],
+      "allowedDomains": ["docs.example.org"],
+      "languages": ["fr"],
+      "maxPages": 5000,
+      "maxDepth": 4,
+      "includePatterns": ["/guide/"],
+      "excludePatterns": ["/guide/search", "/guide/tags/"],
+      "requestsPerSecond": 1,
+      "license": "À vérifier"
+    }
+  ]
+}
+```
+
+Les limites sont de 20 groupes de sites, 20 URL de départ par groupe, 5 000 pages par groupe et 10 niveaux de profondeur au maximum. La fréquence configurée ne peut pas dépasser 2 requêtes par seconde. Ces bornes empêchent une configuration de lancer une collecte illimitée.
+
+---
+
+## 3. Structure Module `corpus`
 
 ```
 apps/modules/corpus/
@@ -25,9 +66,9 @@ apps/modules/corpus/
 ├── services/
 │   ├── __init__.py
 │   └── corpusService.py         # startPipeline, getStats, resumePipeline
-├── pipelines/
-│   ├── __init__.py
-│   ├── baseScraper.py           # AbstractScraper
+├── tools/
+│   ├── baseScraper.py           # Contrat commun des scrapers
+│   ├── webScraper.py            # Scraper générique de sites HTML publics
 │   ├── wikiScraper.py           # WikiScraper
 │   ├── bibleScraper.py          # BibleScraper
 │   ├── htmlCleaner.py           # HtmlCleaner
@@ -35,7 +76,10 @@ apps/modules/corpus/
 │   ├── qualityFilter.py         # QualityFilter
 │   ├── deduplicator.py          # Deduplicator (exact + MinHash)
 │   ├── shardWriter.py           # ShardWriter
-│   └── pipelineOrchestrator.py  # PipelineOrchestrator
+│   └── markdownExporter.py      # Export des documents nettoyés
+├── pipelines/
+│   ├── __init__.py
+│   └── orchestratorPipeline.py  # PipelineOrchestrator
 └── controllers/
     ├── __init__.py
     └── corpusController.py      # Blueprint /api/corpus
@@ -43,30 +87,35 @@ apps/modules/corpus/
 
 ---
 
-## 3. Modèles de Domaine (`corpusModel.py`)
+## 4. Modèles de Domaine (`corpusModel.py`)
 
 ```python
 # apps/modules/corpus/models/corpusModel.py
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Literal
 import hashlib
+import uuid
+from pydantic import BaseModel, Field
 
 @dataclass(frozen=True)
 class RawDocument:
     id: str
-    source: str                    # "wikipedia", "bible_gateway", "common_crawl"
-    sourceUrl: str
+    sourceId: str                  # Identifiant stable de la configuration de source
+    source: str                    # "website", "wikipedia", "bible"
+    sourceUrl: str                 # URL canonique de la page collectée
     language: str                  # ISO 639-1
     text: str
     metadata: dict
     scrapedAt: datetime
-    contentHash: str               # SHA256(text)
+    contentHash: str = ""          # SHA256(text), calculé si absent
     
     @classmethod
-    def create(cls, source: str, url: str, language: str, text: str, metadata: dict) -> "RawDocument":
-        contentHash = hashlib.sha256(text.encode()).hexdigest()
+    def create(
+        cls, source: str, url: str, language: str, text: str,
+        metadata: dict, sourceId: str = ""
+    ) -> "RawDocument":
         return cls(
             id=str(uuid.uuid4()),
             source=source,
@@ -75,18 +124,21 @@ class RawDocument:
             text=text,
             metadata=metadata,
             scrapedAt=datetime.utcnow(),
-            contentHash=contentHash
+            sourceId=sourceId
         )
 
 @dataclass(frozen=True)
 class CleanDocument:
     id: str
+    sourceId: str
     source: str
+    sourceUrl: str
     language: str
     text: str
     qualityScore: float            # 0.0 - 1.0
     tokenCount: int
     cleanedAt: datetime
+    metadata: dict                 # Métadonnées de provenance, dont la licence déclarée
 
 @dataclass(frozen=True)
 class ShardInfo:
@@ -97,16 +149,28 @@ class ShardInfo:
     tokenCount: int
     languages: list[str]
 
+class WebsiteSourceConfig(BaseModel):
+    name: str = "Site web"
+    urls: list[str]
+    allowedDomains: list[str] = Field(default_factory=list)
+    languages: list[str] = Field(default_factory=lambda: ["fr"])
+    maxPages: int = 500
+    maxDepth: int = 3
+    includePatterns: list[str] = Field(default_factory=list)
+    excludePatterns: list[str] = Field(default_factory=list)
+    requestsPerSecond: float = 1.0
+    license: str | None = None
+
 @dataclass(frozen=True)
 class PipelineConfig:
     outputDir: Path
-    shardSizeTokens: int = 100_000_000
     tokenizerPath: Path
+    shardSizeTokens: int = 100_000_000
     numWorkers: int = 4
     batchSize: int = 1000
     resumeFromStep: str | None = None
-    wiki: WikiScraperConfig = field(default_factory=WikiScraperConfig)
-    bible: BibleScraperConfig = field(default_factory=BibleScraperConfig)
+    sources: list[str] = field(default_factory=list)  # Identifiants des scrapers prédéfinis
+    websiteSources: list[WebsiteSourceConfig] = field(default_factory=list)
     cleaner: HtmlCleanerConfig = field(default_factory=HtmlCleanerConfig)
     normalizer: TextNormalizerConfig = field(default_factory=TextNormalizerConfig)
     quality: QualityFilterConfig = field(default_factory=QualityFilterConfig)
@@ -114,15 +178,17 @@ class PipelineConfig:
 
 @dataclass(frozen=True)
 class ScrapeResult:
-    documentsScraped: int
-    documentsSaved: int
-    errors: list[str]
-    durationSeconds: float
+    documentsScraped: int = 0
+    documentsSaved: int = 0
+    errors: list[str] = field(default_factory=list)
+    durationSeconds: float = 0.0
+    urlsVisited: int = 0
+    documentsSkipped: int = 0
 ```
 
 ---
 
-## 4. Repository (`corpusRepository.py`)
+## 5. Repository (`corpusRepository.py`)
 
 ```python
 # apps/modules/corpus/repositories/corpusRepository.py
@@ -167,43 +233,54 @@ class CorpusRepository:
 
 ---
 
-## 5. Pipelines (Classes Pures)
+## 6. Pipelines
 
 ### `baseScraper.py`
 ```python
-# apps/modules/corpus/pipelines/baseScraper.py
+# apps/modules/corpus/tools/baseScraper.py
 from abc import ABC, abstractmethod
-
-class ScrapeResult:
-    documentsScraped: int
-    documentsSaved: int
-    errors: list[str]
 
 class BaseScraper(ABC):
     @abstractmethod
-    def scrape(self, outputDir: Path, corpusRepo: CorpusRepository) -> ScrapeResult:
+    def scrape(self, corpusRepo: CorpusRepository) -> ScrapeResult:
         pass
+```
+
+### `webScraper.py`
+```python
+# apps/modules/corpus/tools/webScraper.py
+class WebScraper(BaseScraper):
+    def __init__(self, config: WebsiteSourceConfig):
+        ...
+
+    def scrape(self, corpusRepo: CorpusRepository) -> ScrapeResult:
+        # Pour chaque URL de départ :
+        # - vérifie robots.txt, le domaine autorisé, le type de contenu et les limites de crawl ;
+        # - télécharge les pages HTML avec un délai et un timeout configurés ;
+        # - conserve le contenu HTML brut pour HtmlCleaner et extrait les métadonnées de page ;
+        # - ne suit que les URL HTTP(S) du périmètre autorisé et applique les règles d'inclusion/exclusion ;
+        # - enregistre un RawDocument avec sourceId, URL canonique et métadonnées de provenance.
+        # Les erreurs sont rapportées dans ScrapeResult et n'interrompent pas les autres URL.
+        ...
 ```
 
 ### `wikiScraper.py`
 ```python
-# apps/modules/corpus/pipelines/wikiScraper.py
+# apps/modules/corpus/tools/wikiScraper.py
 class WikiScraper(BaseScraper):
-    def __init__(self, config: WikiScraperConfig):
-        ...
-    
-    def scrape(self, outputDir: Path, corpusRepo: CorpusRepository) -> ScrapeResult:
-        if self.config.useDump:
+    def scrape(self, corpusRepo: CorpusRepository) -> ScrapeResult:
+        config = self._config
+        if config.useDump:
             return self._scrapeFromDump(corpusRepo)
         return self._scrapeFromApi(corpusRepo)
-    
+
     def _scrapeFromDump(self, corpusRepo: CorpusRepository) -> ScrapeResult:
         # Streaming XML parsing (lxml.iterparse)
         # Filtre namespaces, longueur, redirections
         # Extrait texte (mwparserfromhell)
         # Émet RawDocument via corpusRepo.saveRaw()
         ...
-    
+
     def _scrapeFromApi(self, corpusRepo: CorpusRepository) -> ScrapeResult:
         # Pagination API REST, rate limiting
         ...
@@ -211,12 +288,10 @@ class WikiScraper(BaseScraper):
 
 ### `bibleScraper.py`
 ```python
-# apps/modules/corpus/pipelines/bibleScraper.py
+# apps/modules/corpus/tools/bibleScraper.py
 class BibleScraper(BaseScraper):
-    def __init__(self, config: BibleScraperConfig):
-        ...
-    
-    def scrape(self, outputDir: Path, corpusRepo: CorpusRepository) -> ScrapeResult:
+    def scrape(self, corpusRepo: CorpusRepository) -> ScrapeResult:
+        config = self._config
         # Selon source: bible_gateway, bible_com, local_dump
         # Émet RawDocument avec metadata: {book, chapter, verse, translation}
         ...
@@ -257,7 +332,7 @@ class PipelineOrchestrator:
 
 ---
 
-## 6. Service (`corpusService.py`)
+## 7. Service (`corpusService.py`)
 
 ```python
 # apps/modules/corpus/services/corpusService.py
@@ -290,7 +365,7 @@ class CorpusService:
 
 ---
 
-## 7. Controller (`corpusController.py`)
+## 8. API (`corpusController.py`)
 
 ```python
 # apps/modules/corpus/controllers/corpusController.py
@@ -304,6 +379,7 @@ corpusBlueprint = Blueprint("corpus", __name__, url_prefix="/api/corpus")
 @requireAuth
 @validateInput(PipelineStartRequest)
 def startPipeline(validated: PipelineStartRequest, user: User):
+    # Valide chaque source et ses URL avant de créer le job.
     config = PipelineConfig(**validated.model_dump())
     job = corpusService.startPipeline(config, user.id)
     return jsonify(JobResponse.fromJob(job)), 202
@@ -330,42 +406,58 @@ def getCorpusStats(user: User):
 
 ---
 
-## 8. Configuration (Pydantic Settings)
+### Contrat de démarrage
 
-```python
-# apps/modules/corpus/models/corpusModel.py (configs)
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+`POST /api/corpus/pipeline/start` accepte les identifiants historiques dans `sources` ainsi que zéro ou plusieurs groupes `websiteSources`. Chaque groupe contient ses URL et ses limites de crawl. La validation rejette les URL non HTTP(S), les identifiants intégrés, les destinations locales/privées, les ports non standards, les langues non conformes à ISO 639-1, les domaines incohérents et les limites hors bornes. Au moins une source prédéfinie ou une URL de site est requise.
 
-class WikiScraperConfig(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="WIKI_")
-    languages: list[str] = ["fr", "en"]
-    maxArticlesPerLang: int = 100_000
-    useDump: bool = True
-    dumpDate: str = "latest"
-    minArticleLength: int = 500
-
-class BibleScraperConfig(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="BIBLE_")
-    source: str = "bible_gateway"
-    languages: list[str] = ["fr", "en", "es", "de"]
-    translationsPerLang: dict[str, list[str]] = {"fr": ["LSG"], "en": ["KJV"]}
-    versePerDocument: bool = True
-
-# ... HtmlCleanerConfig, TextNormalizerConfig, QualityFilterConfig, DeduplicatorConfig
-```
+Exemple de réponse de validation :
+- `202 Accepted` avec l'identifiant du job si la configuration est valide ;
+- `400 Bad Request` avec le champ et la raison si une configuration est invalide ;
+- les erreurs rencontrées pendant le crawl sont disponibles dans le résultat et les journaux du job ; elles n'annulent pas les autres sources.
 
 ---
 
-## 9. Critères d'Acceptation
+## 9. Configuration (Pydantic Settings)
+
+```python
+# apps/modules/corpus/models/corpusModel.py
+from pydantic import BaseModel, Field
+
+class WebsiteSourceConfig(BaseModel):
+    name: str = "Site web"
+    urls: list[str]                 # 1 à 20 URL HTTP(S)
+    allowedDomains: list[str] = Field(default_factory=list)
+    languages: list[str] = Field(default_factory=lambda: ["fr"])
+    maxPages: int = 500             # maximum autorisé : 5 000 par groupe
+    maxDepth: int = 3                # maximum autorisé : 10
+    requestsPerSecond: float = 1.0   # maximum autorisé : 2
+    includePatterns: list[str] = Field(default_factory=list)
+    excludePatterns: list[str] = Field(default_factory=list)
+    license: str | None = None
+
+# WikiScraperConfig, BibleScraperConfig, HtmlCleanerConfig, TextNormalizerConfig,
+# QualityFilterConfig et DeduplicatorConfig sont des dataclasses immuables.
+```
+
+`WebsiteSourceConfig` porte les limites propres à chaque collecte. Le scraper applique côté serveur un timeout de 15 secondes, une taille maximale de réponse de 10 MB, un user-agent identifié et une limite de débit partagée par hôte. Il respecte toujours `robots.txt`, vérifie toutes les adresses DNS puis se connecte à une adresse publique déjà validée. Les URL de redirection sont validées à nouveau avant toute requête.
+
+---
+
+## 10. Critères d'Acceptation
 
 | Critère | Seuil |
 |---------|-------|
-| Volume corpus final | ≥ 10 GB texte nettoyé (≈ 3B tokens) |
+| Sources par pipeline | Plusieurs sources de types différents dans une même exécution |
+| Ajout de source web | Une source est configurable par URL sans changement de code si le site sert du HTML public compatible |
+| Respect du périmètre | Aucune page hors des domaines et règles autorisés n'est collectée |
+| Provenance | Chaque document brut et nettoyé conserve l'identifiant de source et l'URL de la page d'origine |
+| Isolation des erreurs | Une URL ou une source en erreur n'empêche pas la collecte des autres sources |
+| Respect des règles de site | `robots.txt`, limites de débit et types de contenu autorisés sont appliqués |
+| Volume corpus final | Cible ≥ 10 GB de texte nettoyé, selon les quotas et droits des sources |
 | Taux déduplication | > 95% uniques (exact + near) |
 | Qualité langue | > 98% docs langues cibles |
-| Vitesse scraping | > 1000 docs/min (Wikipedia API) |
+| Vitesse scraping | Mesurée et rapportée par source ; les limites du site sont respectées |
 | Vitesse nettoyage | > 10 MB/s |
-| Vitesse encodage | > 50 MB/s (texte → token IDs) |
+| Compatibilité tokenizer | Les documents nettoyés de toutes les sources sont disponibles via `loadClean()` et consommables par le module tokenizer (RC_3) |
 | Reprise pipeline | Reprend exact à l'étape interrompue |
 | Mémoire max | < 4 GB RAM (streaming) |

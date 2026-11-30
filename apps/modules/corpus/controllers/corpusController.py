@@ -18,6 +18,7 @@ from ..models.corpusModel import (
     BibleScraperConfig,
     PipelineConfig,
     PipelineStartRequest,
+    QualityFilterConfig,
     ScrapeSourceDescription,
     WikiScraperConfig,
 )
@@ -31,6 +32,7 @@ from ..tools.qualityFilter import QualityFilter
 from ..tools.shardWriter import ShardWriter
 from ..tools.textNormalizer import TextNormalizer
 from ..tools.valtortaScraper import ValtortaScraper
+from ..tools.webScraper import WebScraper
 from ..tools.wikiScraper import WikiScraper
 from ..repositories.corpusRepository import CorpusRepository
 from ..services.corpusService import CorpusService
@@ -126,17 +128,23 @@ class CorpusContainer:
                     )
                 )
             )
+        scrapers.extend(WebScraper(source) for source in config.websiteSources)
         return scrapers
 
     @classmethod
     def buildOrchestrator(cls, config: PipelineConfig) -> PipelineOrchestrator:
         """Build a pipeline orchestrator preconfigured for one corpus run."""
         corpusRepo = cls.getCorpusRepository()
+        targetLanguages = set(config.languages)
+        for websiteSource in config.websiteSources:
+            targetLanguages.update(websiteSource.languages)
         return PipelineOrchestrator(
             scrapers=cls.buildScrapers(config),
             cleaner=HtmlCleaner(),
             normalizer=TextNormalizer(),
-            qualityFilter=QualityFilter(),
+            qualityFilter=QualityFilter(
+                QualityFilterConfig(targetLanguages=sorted(targetLanguages))
+            ),
             deduplicator=Deduplicator(),
             shardWriter=ShardWriter(),
             corpusRepo=corpusRepo,
@@ -152,7 +160,10 @@ class CorpusContainer:
     @classmethod
     def getService(cls) -> CorpusService:
         if cls._service is None:
-            defaultConfig = PipelineConfig(outputDir=settings.corpusDir)
+            defaultConfig = PipelineConfig(
+                outputDir=settings.corpusDir,
+                tokenizerPath=settings.tokenizerDir / "tokenizer.json",
+            )
             cls._workerPool = WorkerPool(maxWorkers=DEFAULT_WORKER_COUNT)
             cls._service = CorpusService(
                 orchestrator=cls.buildOrchestrator(defaultConfig),
@@ -160,6 +171,8 @@ class CorpusContainer:
                 jobRepo=cls.getJobRepository(),
                 workerPool=cls._workerPool,
                 orchestratorFactory=cls.buildOrchestrator,
+                corpusDir=settings.corpusDir,
+                tokenizerDir=settings.tokenizerDir,
             )
         return cls._service
 

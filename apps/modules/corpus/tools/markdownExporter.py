@@ -29,6 +29,9 @@ class MarkdownExporter:
         frontMatter = {
             "id": document.id,
             "source": document.source,
+            "sourceId": document.sourceId,
+            "sourceUrl": document.sourceUrl,
+            "metadata": document.metadata,
             "language": document.language,
             "qualityScore": document.qualityScore,
             "tokenCount": document.tokenCount,
@@ -37,7 +40,7 @@ class MarkdownExporter:
         lines = [
             (
                 f"{key}: {json.dumps(value, ensure_ascii=False)}"
-                if isinstance(value, str)
+                if isinstance(value, (str, dict, list))
                 else f"{key}: {value}"
             )
             for key, value in frontMatter.items()

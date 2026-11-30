@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -25,6 +26,7 @@ JSONL_SUFFIX = ".jsonl.gz"
 MARKDOWN_SUFFIX = ".md"
 DEFAULT_SPLIT = "train"
 SAMPLE_SEED = 42
+SAFE_PARTITION_PATTERN = re.compile(r"[A-Za-z0-9._-]+")
 
 SHARD_SCHEMA = """
 CREATE TABLE IF NOT EXISTS shards (
@@ -70,6 +72,7 @@ class CorpusRepository:
             return 0
         grouped: dict[str, list[RawDocument]] = {}
         for document in docs:
+            self._validatePartitionValue(document.source, "source")
             grouped.setdefault(document.source, []).append(document)
 
         saved = 0
@@ -102,10 +105,16 @@ class CorpusRepository:
         with ExitStack() as stack:
             writers: dict[str, Callable[[dict], None]] = {}
             for document in docs:
-                writer = writers.get(document.language)
+                self._validatePartitionValue(document.source, "source")
+                self._validatePartitionValue(document.language, "language")
+                partition = f"{document.source}/{document.language}"
+                writer = writers.get(partition)
                 if writer is None:
                     filePath = (
-                        self._cleanDir / document.language / f"{self._dayPartition()}{JSONL_SUFFIX}"
+                        self._cleanDir
+                        / document.source
+                        / document.language
+                        / f"{self._dayPartition()}{JSONL_SUFFIX}"
                     )
                     writer = stack.enter_context(
                         self._cleanStorage.writeJsonl(
@@ -114,22 +123,19 @@ class CorpusRepository:
                             append=True,
                         )
                     )
-                    writers[document.language] = writer
+                    writers[partition] = writer
                 writer(document.toDict())
                 saved += 1
         return saved
 
     def loadClean(self, languages: list[str] | None = None) -> Iterator[CleanDocument]:
         """Stream clean documents, optionally restricted to some languages."""
-        patterns = (
-            [f"{language}/*{JSONL_SUFFIX}" for language in languages]
-            if languages
-            else [f"*/*{JSONL_SUFFIX}"]
-        )
-        for pattern in patterns:
-            for filePath in sorted(self._cleanDir.glob(pattern)):
-                for record in self._cleanStorage.readJsonl(filePath, compress=True):
-                    yield CleanDocument.fromDict(record)
+        languageSet = set(languages) if languages else None
+        for filePath in sorted(self._cleanDir.rglob(f"*{JSONL_SUFFIX}")):
+            if languageSet is not None and filePath.parent.name not in languageSet:
+                continue
+            for record in self._cleanStorage.readJsonl(filePath, compress=True):
+                yield CleanDocument.fromDict(record)
 
     def sampleClean(
         self,
@@ -242,6 +248,11 @@ class CorpusRepository:
         """Return (and create) the directory holding encoded token shards."""
         self._shardDir.mkdir(parents=True, exist_ok=True)
         return self._shardDir
+
+    @staticmethod
+    def _validatePartitionValue(value: str, fieldName: str) -> None:
+        if not value or value in {".", ".."} or not SAFE_PARTITION_PATTERN.fullmatch(value):
+            raise ValueError(f"Valeur de partition {fieldName} invalide")
 
     def listMarkdownCorpora(
         self, extraDirs: list[Path] | None = None

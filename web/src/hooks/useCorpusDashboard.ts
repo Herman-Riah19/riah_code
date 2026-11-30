@@ -26,6 +26,7 @@ export function useCorpusDashboard(): CorpusDashboardState {
   const [isStarting, setIsStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedSources, setSelectedSources] = useState<string[]>(['wikipedia'])
+  const [websiteUrls, setWebsiteUrls] = useState<string[]>([])
   const [language, setLanguage] = useState('fr')
   const [maxDocuments, setMaxDocuments] = useState(DEFAULT_MAX_DOCUMENTS)
 
@@ -107,8 +108,8 @@ export function useCorpusDashboard(): CorpusDashboardState {
   }, [job, loadDatasets])
 
   const startScrape = useCallback(async () => {
-    if (selectedSources.length === 0) {
-      setError('Selectionnez au moins une source.')
+    if (selectedSources.length === 0 && websiteUrls.length === 0) {
+      setError('Selectionnez une source ou ajoutez au moins une URL de site.')
       return
     }
     setIsStarting(true)
@@ -118,6 +119,13 @@ export function useCorpusDashboard(): CorpusDashboardState {
         sources: selectedSources,
         languages: [language],
         maxArticlesPerLang: Math.max(1, Math.round(maxDocuments)),
+        websiteSources: websiteUrls.length > 0
+          ? [{
+              urls: websiteUrls,
+              languages: [language],
+              maxPages: Math.min(5000, Math.max(1, Math.round(maxDocuments))),
+            }]
+          : [],
       })
       setJob(created)
     } catch (cause) {
@@ -125,7 +133,7 @@ export function useCorpusDashboard(): CorpusDashboardState {
     } finally {
       setIsStarting(false)
     }
-  }, [selectedSources, language, maxDocuments])
+  }, [selectedSources, websiteUrls, language, maxDocuments])
 
   const resumeScrape = useCallback(async () => {
     if (!job) return
@@ -152,10 +160,12 @@ export function useCorpusDashboard(): CorpusDashboardState {
     isStarting,
     error,
     selectedSources,
+    websiteUrls,
     language,
     maxDocuments,
     availableLanguages,
     setSelectedSources,
+    setWebsiteUrls,
     setLanguage,
     setMaxDocuments,
     refresh,

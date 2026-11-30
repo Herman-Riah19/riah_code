@@ -65,6 +65,26 @@ class TestCorpusRepository:
         docs = list(repo.loadClean())
         assert isinstance(docs, list)
 
+    def test_clean_documents_keep_website_provenance(self, tmp_path: Path):
+        repository = CorpusRepository(baseDir=tmp_path)
+        document = CleanDocument(
+            id="website-doc",
+            source="website",
+            language="fr",
+            text="Texte nettoye du site",
+            qualityScore=0.9,
+            tokenCount=5,
+            cleanedAt=datetime.now(UTC),
+            sourceId="web-123",
+            sourceUrl="https://docs.example.org/guide/",
+            metadata={"license": "CC-BY-4.0"},
+        )
+
+        assert repository.saveClean([document]) == 1
+        loadedDocuments = list(repository.loadClean(languages=["fr"]))
+
+        assert loadedDocuments == [document]
+
     def test_save_shard_info(self):
         """Sauvegarde d'informations de shard - ne doit pas lever d'erreur"""
         repo = CorpusRepository(baseDir=Path("/tmp/test_corpus_repo"))

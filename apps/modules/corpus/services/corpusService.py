@@ -4,14 +4,20 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from ...shared.kernel.exceptions import ResourceNotFoundError
+from ...shared.kernel.exceptions import ResourceNotFoundError, ValidationError
 from ...shared.kernel.job import Job, JobRepository, JobStatus, JobType
 from ...shared.kernel.workerPool import WorkerPool
-from ..models.corpusModel import CorpusStats, PipelineConfig, PipelineResult
+from ..models.corpusModel import (
+    CorpusStats,
+    PipelineConfig,
+    PipelineResult,
+    WebsiteSourceConfig,
+)
 from ..pipelines.orchestratorPipeline import PipelineOrchestrator
 from ..repositories.corpusRepository import CorpusRepository
 
@@ -26,15 +32,20 @@ class CorpusService:
         jobRepo: JobRepository,
         workerPool: WorkerPool,
         orchestratorFactory: Callable[[PipelineConfig], PipelineOrchestrator] | None = None,
+        corpusDir: Path | None = None,
+        tokenizerDir: Path | None = None,
     ) -> None:
         self._orchestrator = orchestrator
         self._corpusRepo = corpusRepo
         self._jobRepo = jobRepo
         self._workerPool = workerPool
         self._orchestratorFactory = orchestratorFactory
+        self._corpusDir = corpusDir
+        self._tokenizerDir = tokenizerDir
 
     def startPipeline(self, config: PipelineConfig, userId: str) -> str:
         """Create a pending job, queue it and return its identifier."""
+        config = self._normalizePaths(config)
         job = Job.create(
             jobType=JobType.DATA_PIPELINE,
             config=self._serializeConfig(config),
@@ -68,7 +79,7 @@ class CorpusService:
         job.startedAt = datetime.now(UTC)
         self._jobRepo.save(job)
         try:
-            config = self._configFromJob(job)
+            config = self._normalizePaths(self._configFromJob(job))
             orchestrator = (
                 self._orchestratorFactory(config)
                 if self._orchestratorFactory is not None
@@ -96,10 +107,12 @@ class CorpusService:
             "sources": list(config.sources),
             "languages": list(config.languages),
             "maxArticlesPerLang": config.maxArticlesPerLang,
+            "websiteSources": [
+                websiteSource.model_dump() for websiteSource in config.websiteSources
+            ],
         }
 
-    @staticmethod
-    def _configFromJob(job: Job) -> PipelineConfig:
+    def _configFromJob(self, job: Job) -> PipelineConfig:
         config = job.config
         return PipelineConfig(
             outputDir=Path(config["outputDir"]),
@@ -108,10 +121,57 @@ class CorpusService:
             numWorkers=int(config["numWorkers"]),
             batchSize=int(config["batchSize"]),
             resumeFromStep=config.get("resumeFromStep"),
-            sources=list(config.get("sources") or ["wikipedia"]),
+            sources=list(config.get("sources", ["wikipedia"])),
             languages=list(config.get("languages") or ["fr"]),
             maxArticlesPerLang=int(config.get("maxArticlesPerLang") or 1000),
+            websiteSources=[
+                WebsiteSourceConfig.model_validate(websiteSource)
+                for websiteSource in config.get("websiteSources", [])
+            ],
         )
+
+    def _normalizePaths(self, config: PipelineConfig) -> PipelineConfig:
+        if self._corpusDir is None or self._tokenizerDir is None:
+            return config
+        return replace(
+            config,
+            outputDir=self._resolvePathWithin(
+                config.outputDir,
+                self._corpusDir,
+                Path("data/corpus"),
+                self._corpusDir,
+                "outputDir",
+            ),
+            tokenizerPath=self._resolvePathWithin(
+                config.tokenizerPath,
+                self._tokenizerDir,
+                Path("data/tokenizer/tokenizer.json"),
+                self._tokenizerDir / "tokenizer.json",
+                "tokenizerPath",
+            ),
+        )
+
+    @staticmethod
+    def _resolvePathWithin(
+        candidate: Path,
+        root: Path,
+        defaultValue: Path,
+        defaultTarget: Path,
+        fieldName: str,
+    ) -> Path:
+        resolvedRoot = root.resolve()
+        if candidate == defaultValue:
+            resolvedPath = defaultTarget.resolve()
+        elif candidate.is_absolute():
+            resolvedPath = candidate.resolve()
+        else:
+            resolvedPath = (resolvedRoot / candidate).resolve()
+        if not resolvedPath.is_relative_to(resolvedRoot):
+            raise ValidationError(
+                f"Le chemin {fieldName} doit rester dans son repertoire autorise",
+                details={"path": str(candidate), "root": str(resolvedRoot)},
+            )
+        return resolvedPath
 
     @staticmethod
     def _resultToDict(result: PipelineResult) -> dict[str, Any]:
@@ -123,4 +183,5 @@ class CorpusService:
             "documentsExported": result.documentsExported,
             "shardsWritten": result.shardsWritten,
             "totalTokens": result.totalTokens,
+            "scrapeErrors": result.scrapeErrors,
         }

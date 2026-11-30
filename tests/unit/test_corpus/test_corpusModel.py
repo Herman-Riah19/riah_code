@@ -6,12 +6,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from apps.modules.corpus.models.corpusModel import (
     CleanDocument,
     PipelineConfig,
+    PipelineStartRequest,
     RawDocument,
     ShardInfo,
+    WebsiteSourceConfig,
 )
 
 
@@ -141,3 +144,43 @@ class TestPipelineConfig:
         assert config.shardSizeTokens == 50_000_000
         assert config.numWorkers == 8
         assert config.batchSize == 500
+
+
+class TestWebsiteSourceConfig:
+    def test_pipeline_request_accepts_website_urls_without_a_builtin_source(self):
+        request = PipelineStartRequest(
+            websiteSources=[
+                {
+                    "name": "Documentation",
+                    "urls": ["https://docs.example.org/guide/"],
+                    "languages": ["fr"],
+                }
+            ],
+        )
+
+        config = request.toPipelineConfig()
+
+        assert config.sources == []
+        assert config.websiteSources[0].urls == ["https://docs.example.org/guide/"]
+        assert config.websiteSources[0].license is None
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "file:///etc/passwd",
+            "http://127.0.0.1/private",
+            "http://localhost/",
+            "https://user:password@docs.example.org/",
+            "http://docs.example.org:8080/",
+        ],
+    )
+    def test_rejects_non_public_or_unsupported_seed_urls(self, url: str):
+        with pytest.raises(ValidationError):
+            WebsiteSourceConfig(urls=[url])
+
+    def test_rejects_seed_outside_explicit_allowed_domain(self):
+        with pytest.raises(ValidationError):
+            WebsiteSourceConfig(
+                urls=["https://other.example.org/"],
+                allowedDomains=["docs.example.org"],
+            )

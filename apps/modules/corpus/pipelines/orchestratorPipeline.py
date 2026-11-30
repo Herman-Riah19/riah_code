@@ -8,6 +8,7 @@ import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from ...shared.kernel.exceptions import ValidationError
 from ..models.corpusModel import (
@@ -77,9 +78,13 @@ class PipelineOrchestrator:
         self._checkpointDir.mkdir(parents=True, exist_ok=True)
 
         documentsScraped = 0
+        scrapeErrors: list[str] = []
         if startIndex <= STEP_ORDER.index(STEP_SCRAPE):
-            documentsScraped = self._scrape(config)
-            self._saveCheckpoint(STEP_SCRAPE, {"documentsScraped": documentsScraped})
+            documentsScraped, scrapeErrors = self._scrape()
+            self._saveCheckpoint(
+                STEP_SCRAPE,
+                {"documentsScraped": documentsScraped, "errors": scrapeErrors},
+            )
 
         counters = {
             "documentsCleaned": 0,
@@ -105,14 +110,17 @@ class PipelineOrchestrator:
             shardsWritten=len(shards),
             totalTokens=totalTokens,
             durationSeconds=time.monotonic() - startedAt,
+            scrapeErrors=scrapeErrors,
         )
 
-    def _scrape(self, config: PipelineConfig) -> int:
+    def _scrape(self) -> tuple[int, list[str]]:
         totalScraped = 0
+        errors: list[str] = []
         for scraper in self._scrapers:
             result = scraper.scrape(self._corpusRepo)
             totalScraped += result.documentsScraped
-        return int(totalScraped)
+            errors.extend(result.errors)
+        return int(totalScraped), errors
 
     def _cleanFilterDedup(self) -> dict[str, int]:
         counters = {
@@ -139,6 +147,9 @@ class PipelineOrchestrator:
                 qualityScore=self._qualityFilter.score(cleanedText, rawDocument.language),
                 tokenCount=len(cleanedText.split()),
                 cleanedAt=datetime.now(UTC),
+                sourceId=rawDocument.sourceId,
+                sourceUrl=rawDocument.sourceUrl,
+                metadata=rawDocument.metadata,
             )
             counters["documentsCleaned"] += 1
 
@@ -171,7 +182,7 @@ class PipelineOrchestrator:
             config.shardSizeTokens,
         )
 
-    def _saveCheckpoint(self, step: str, payload: dict[str, int]) -> None:
+    def _saveCheckpoint(self, step: str, payload: dict[str, Any]) -> None:
         checkpointPath = self._checkpointDir / f"{step}.json"
         checkpointPath.write_text(
             json.dumps(

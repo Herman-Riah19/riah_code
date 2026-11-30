@@ -141,7 +141,7 @@ export function TrainingPage() {
         )}
 
         {/* Stats Row */}
-        <Flex wrap gap="md" className="mb-4">
+        <Flex wrap gap="md" className="grid lg:grid-cols-4 w-full">
           <StatCard title="Jobs actifs" value={activeJobs.length} />
           <StatCard title="Termines" value={completedJobs.length} />
           <StatCard title="Echecs" value={failedJobs.length} />

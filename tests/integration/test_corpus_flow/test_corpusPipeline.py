@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from email.message import Message
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from flask.testing import FlaskClient
 from apps.modules.corpus.controllers import corpusController
 from apps.modules.corpus.models.corpusModel import ScrapeResult
 from apps.modules.corpus.tools.baseScraper import BaseScraper
+from apps.modules.corpus.tools.webScraper import WebScraper, _FetchResponse
 from apps.modules.shared.config import Settings
 
 pytestmark = pytest.mark.integration
@@ -150,6 +152,105 @@ def test_pipeline_failure_is_captured_in_the_job(
     job = response.get_json()
     assert job["status"] == "failed"
     assert "source indisponible" in job["error"]
+
+
+def test_pipeline_cleans_and_encodes_documents_from_configured_website(
+    client: FlaskClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tempSettings: Settings,
+) -> None:
+    def fakeFetch(
+        scraper: WebScraper,
+        url: str,
+        allowedHosts: set[str],
+    ) -> _FetchResponse:
+        headers = Message()
+        if url.endswith("/robots.txt"):
+            headers["Content-Type"] = "text/plain"
+            body = "User-agent: *\nAllow: /"
+        else:
+            headers["Content-Type"] = "text/html; charset=utf-8"
+            body = (
+                "<html lang='fr'><head><title>Documentation</title></head><body>"
+                + " ".join(["Ceci est un texte public de documentation utile."] * 30)
+                + "</body></html>"
+            )
+        return _FetchResponse(200, headers, body.encode("utf-8"), url)
+
+    monkeypatch.setattr(WebScraper, "_fetchUrl", fakeFetch)
+    monkeypatch.setattr(
+        WebScraper,
+        "_validatePublicDestination",
+        staticmethod(lambda url, host: None),
+    )
+    monkeypatch.setattr(WebScraper, "_waitForHost", lambda scraper, host: None)
+
+    response = client.post(
+        "/api/corpus/pipeline/start",
+        headers=AUTH,
+        json={
+            "sources": [],
+            "websiteSources": [
+                {
+                    "name": "Documentation",
+                    "urls": ["https://docs.example.org/guide/"],
+                    "languages": ["fr"],
+                    "license": "CC-BY-4.0",
+                    "maxPages": 10,
+                    "maxDepth": 1,
+                }
+            ],
+            "languages": ["fr"],
+            "outputDir": str(tempSettings.corpusDir / "website-pipeline"),
+            "shardSizeTokens": 1000,
+        },
+    )
+
+    assert response.status_code == 202
+    job = response.get_json()
+    assert job["status"] == "completed", job
+    assert job["progress"]["documentsScraped"] == 1
+    assert job["progress"]["documentsCleaned"] == 1
+    assert job["progress"]["scrapeErrors"] == []
+
+    cleanDocuments = list(corpusController.CorpusContainer.getCorpusRepository().loadClean())
+    assert len(cleanDocuments) == 1
+    assert cleanDocuments[0].source == "website"
+    assert cleanDocuments[0].sourceId.startswith("web-")
+    assert cleanDocuments[0].sourceUrl == "https://docs.example.org/guide/"
+    assert cleanDocuments[0].metadata["license"] == "CC-BY-4.0"
+
+
+@pytest.mark.parametrize(
+    ("field", "path"),
+    [
+        ("outputDir", "../outside"),
+        ("tokenizerPath", "../outside/tokenizer.json"),
+    ],
+)
+def test_pipeline_rejects_paths_outside_configured_data_directories(
+    client: FlaskClient,
+    tempSettings: Settings,
+    field: str,
+    path: str,
+) -> None:
+    payload: dict[str, Any] = {
+        "sources": ["wikipedia"],
+        "outputDir": str(tempSettings.corpusDir / "pipeline"),
+        "tokenizerPath": str(tempSettings.tokenizerDir / "tokenizer.json"),
+    }
+    payload[field] = path
+
+    response = client.post(
+        "/api/corpus/pipeline/start",
+        headers=AUTH,
+        json=payload,
+    )
+
+    assert response.status_code == 400
+    error = response.get_json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert Path(error["details"]["path"]) == Path(path)
 
 
 def test_resume_of_an_unknown_job_returns_404(client: FlaskClient) -> None:

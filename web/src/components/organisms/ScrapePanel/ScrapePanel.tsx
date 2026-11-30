@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type React from 'react'
 import { Box } from '@/components/atoms/Box'
 import { Stack } from '@/components/atoms/Stack'
@@ -17,6 +18,8 @@ export interface ScrapePanelProps {
   sources: ScrapeSource[]
   selectedSources: string[]
   onSourcesChange: (sources: string[]) => void
+  websiteUrls: string[]
+  onWebsiteUrlsChange: (urls: string[]) => void
   language: string
   availableLanguages: string[]
   onLanguageChange: (language: string) => void
@@ -32,6 +35,8 @@ export const ScrapePanel: React.FC<ScrapePanelProps> = ({
   sources,
   selectedSources,
   onSourcesChange,
+  websiteUrls,
+  onWebsiteUrlsChange,
   language,
   availableLanguages,
   onLanguageChange,
@@ -42,12 +47,30 @@ export const ScrapePanel: React.FC<ScrapePanelProps> = ({
   isDisabled = false,
   className,
 }) => {
+  const [websiteUrlDraft, setWebsiteUrlDraft] = useState('')
   const sourceOptions: ToggleOption[] = sources.map((source) => ({
     value: source.id,
     label: source.label,
   }))
 
   const allLanguages = availableLanguages.length > 0 ? availableLanguages : ['fr', 'en']
+  const canAddWebsiteUrl = (() => {
+    try {
+      const url = new URL(websiteUrlDraft.trim())
+      return (
+        ['http:', 'https:'].includes(url.protocol) &&
+        !websiteUrls.includes(url.toString())
+      )
+    } catch {
+      return false
+    }
+  })()
+
+  const addWebsiteUrl = () => {
+    if (!canAddWebsiteUrl) return
+    onWebsiteUrlsChange([...websiteUrls, new URL(websiteUrlDraft.trim()).toString()])
+    setWebsiteUrlDraft('')
+  }
 
   return (
     <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
@@ -104,6 +127,53 @@ export const ScrapePanel: React.FC<ScrapePanelProps> = ({
 
           <Divider className="my-4" />
 
+          <Stack spacing="sm">
+            <Text size="sm" weight="semibold" color="default">
+              Ajouter des sites web
+            </Text>
+            <Text size="xs" color="muted">
+              Ajoutez jusqu'a 20 URL de depart. Le crawl web est limite a 5 000 pages par lancement
+              et reste sur les domaines autorises.
+            </Text>
+            <Flex align="end" gap="sm" wrap>
+              <TextField
+                label="URL de depart"
+                type="url"
+                placeholder="https://docs.example.org/guide/"
+                value={websiteUrlDraft}
+                onChange={(event) => setWebsiteUrlDraft(event.currentTarget.value)}
+                disabled={isDisabled}
+                containerClassName="flex-1 min-w-[240px]"
+              />
+              <Button
+                variant="outline"
+                size="md"
+                onClick={addWebsiteUrl}
+                disabled={isDisabled || !canAddWebsiteUrl || websiteUrls.length >= 20}
+              >
+                Ajouter l'URL
+              </Button>
+            </Flex>
+            {websiteUrls.map((url) => (
+              <Flex key={url} align="center" justify="between" gap="sm">
+                <Text size="xs" color="muted" className="break-all">
+                  {url}
+                </Text>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  aria-label={`Retirer ${url}`}
+                  onClick={() => onWebsiteUrlsChange(websiteUrls.filter((item) => item !== url))}
+                  disabled={isDisabled}
+                >
+                  Retirer
+                </Button>
+              </Flex>
+            ))}
+          </Stack>
+
+          <Divider className="my-4" />
+
           <Flex gap="md" wrap className="items-end">
             <SelectField
               label="Langue principale"
@@ -118,7 +188,7 @@ export const ScrapePanel: React.FC<ScrapePanelProps> = ({
             />
 
             <TextField
-              label="Documents max par langue"
+              label="Documents / pages maximum"
               helperText={maxDocuments.toLocaleString('fr-FR')}
               type="number"
               value={maxDocuments}
@@ -144,7 +214,11 @@ export const ScrapePanel: React.FC<ScrapePanelProps> = ({
               size="lg"
               isLoading={isStarting}
               onClick={onStart}
-              disabled={isDisabled || selectedSources.length === 0 || isStarting}
+              disabled={
+                isDisabled ||
+                (selectedSources.length === 0 && websiteUrls.length === 0) ||
+                isStarting
+              }
               leftIcon={!isStarting && <Icon name="download-icon" size="md" aria-hidden />}
             >
               {isStarting ? 'Demarrage en cours...' : 'Demarrer le scraping'}

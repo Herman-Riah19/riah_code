@@ -1,61 +1,35 @@
-# Review Command
+# Revue de code
 
-## Modèle de commande
-**Nom** : `review`  
-**Paramètre** : aucun (revue du code actuel)  
-**Alias** : aucun
+## Utilisation
+
+`/review [chemin, branche ou commit]`
+
+Sans argument, examiner les changements locaux (index, worktree et fichiers non suivis) par rapport à leur contexte. Avec un chemin, une branche ou un commit, limiter la revue à cette portée. Ne jamais supposer que les changements locaux appartiennent tous à la demande en cours.
 
 ## Objectif
-Faire une revue de code complète avant tout commit. Informer l'utilisateur de tout ce que le code fait.
 
-## Étapes à suivre (dans l'ordre)
+Effectuer une revue de code rigoureuse et en lecture seule. Rechercher les défauts introduits par les changements, sans modifier le code, supprimer des fonctions, reformater ou créer un commit.
 
-### 1. Supprimer les imports inutilisés
-- Identifier tous les imports non utilisés (ruff F401)
-- Les supprimer de chaque fichier
+## Procédure
 
-### 2. Supprimer les fonctions inutilisées
-- Identifier toutes les fonctions qui ne sont appelées nulle part
-- Les supprimer
+1. Examiner `git status`, les diffs indexés et non indexés, et lire le contexte utile des fichiers touchés. Lire les fichiers non suivis pertinents sans les ajouter à l'index.
+2. Vérifier les changements pour les erreurs fonctionnelles, régressions, cas limites, problèmes de gestion d'erreurs, de concurrence, de typage et de compatibilité avec les interfaces existantes.
+3. Vérifier les tests concernés et les règles applicables (`AGENTS.md`, `CODING_RULES.md`, et `web/CODING_RULES.md` si le frontend est touché). Ne pas appliquer mécaniquement une règle qui contredit la baseline documentée du dépôt.
+4. Lancer les validations les plus ciblées pertinentes, sans installer de dépendances ni modifier de fichiers. Backend Python :
+   - `.venv\Scripts\python.exe -m pytest <tests ciblés>`
+   - si le changement touche Python : `ruff check --select F apps/ tests/`
+   - si les fichiers concernés sont touchés : `ruff format --check apps/ tests/ conftest.py`
+   - si le changement touche `apps/` : `mypy apps/`
+   Frontend : utiliser les scripts disponibles dans `web/package.json`, notamment le lint ou le build ciblé si pertinent.
+5. Présenter uniquement des constats concrets et actionnables. Vérifier les appels indirects, exports, callbacks et points d'entrée avant de qualifier un symbole d'inutilisé.
 
-### 3. Vérifier le linter
-- Lancer `ruff check apps/ tests/`
-- 0 erreur requise
+## Format du rapport
 
-### 4. Vérifier le formatage
-- Lancer `ruff format --check apps/ tests/`
-- Corriger tous les problèmes de formatage
+Commencer par les constats, triés par gravité. Pour chaque constat, fournir :
 
-### 5. Vérifier le typage
-- Lancer `mypy apps/`
-- 0 erreur requise
+- gravité (`critical`, `high`, `medium`, `low`) ;
+- fichier et ligne exacte ;
+- scénario et impact ;
+- recommandation de correction.
 
-### 6. Vérifier le respect des CODING_RULES.md
-- **camelCase** pour fonctions et variables (pas de snake_case)
-- **UPPER_SNAKE_CASE** pour constantes
-- **Pas de balise HTML primitive** dans le frontend (utiliser les atomes du design system)
-- **Décorateurs = seules fonctions autorisées** hors classes (dans `apps/modules/shared/decorators/`)
-- **Pas de code fonctionnel hors des classes** (sauf décorateurs)
-
-### 7. Avant tout commit - Informer l'utilisateur
-L'utilisateur doit être informé de :
-- **Ce que le code fait** (fonctionnalités implémentées)
-- **Quels fichiers** ont été créés, modifiés ou supprimés
-- **Que toutes les vérifications sont passées** (lint, format, type-check, aucun import inutilisé)
-- **Que le code respecte les CODING_RULES.md**
-
-## Résultat attendu
-
-Un rapport de revue listant :
-- Fichiers modifiés
-- Erreurs trouvées et corrigées
-- Confirmation que toutes les vérifications passent
-- Résumé de ce que le code fait
-
----
-
-## Exemple d'utilisation
-
-```
-review
-```
+Puis résumer les zones examinées, les commandes lancées et leurs résultats. Distinguer clairement les échecs des validations non exécutées. Si aucun défaut n'est trouvé, le dire explicitement et mentionner les limites de la revue. Ne pas annoncer qu'une validation complète a réussi si elle n'a pas été exécutée.
