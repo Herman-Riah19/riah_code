@@ -1,0 +1,55 @@
+services:
+  backend:
+    image: ghcr.io/${GITHUB_REPOSITORY:-riah-code}/backend:${RELEASE_TAG:-latest}
+    restart: unless-stopped
+    volumes:
+      - data:/app/data
+      - logs:/app/logs
+    environment:
+      APP_ENV: production
+      DATABASE_URL: sqlite:///./data/app.db
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY}
+    ports:
+      - "5000:5000"
+    depends_on:
+      - redis
+
+  frontend:
+    image: ghcr.io/${GITHUB_REPOSITORY:-riah-code}/frontend:${RELEASE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - ../monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../monitoring/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  data:
+  logs:
+  redis_data:
+  prometheus_data:
+  grafana_data:

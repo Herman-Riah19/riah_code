@@ -1,0 +1,22 @@
+services:
+  backend-gpu:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.backend
+      target: runtime
+    volumes:
+      - ../data:/app/data
+      - ../logs:/app/logs
+    environment:
+      APP_ENV: development
+      DATABASE_URL: sqlite:///./data/app.db
+      CUDA_VISIBLE_DEVICES: "0"
+    ports:
+      - "5001:5000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -48,7 +48,7 @@ dependencies = [
     # "datasketch>=1.6",       # optional - for MinHash deduplication
     
     # Monitoring (optional - install when needed)
-    # "prometheus-client>=0.19",
+    "prometheus-client>=0.19",
     # "tensorboard>=2.16",
     
     # Utilities

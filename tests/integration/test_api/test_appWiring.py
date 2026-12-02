@@ -65,6 +65,15 @@ def test_health_reports_the_injected_configuration(client: FlaskClient) -> None:
     }
 
 
+def test_metrics_endpoint_exposes_prometheus_data(client: FlaskClient) -> None:
+    client.get("/health")
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "text/plain" in response.content_type
+    assert b"http_requests_total" in response.data
+
+
 def test_every_module_blueprint_is_registered(app: Flask) -> None:
     registered = {str(rule) for rule in app.url_map.iter_rules()}
 

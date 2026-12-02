@@ -2,7 +2,10 @@
 """Riah Code - Application Entry Point"""
 
 import os
+import time
+
 from flask import Flask, jsonify, request
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from apps.modules.shared.config import Settings, settings
 
@@ -13,15 +16,20 @@ from apps.modules.model import trainingBlueprint, inferenceBlueprint
 from apps.modules.chat import chatBlueprint, chatSock
 from apps.modules.chat.controllers.chatController import createCompletion
 from apps.modules.shared.kernel.exceptions import RiahAppError
+from apps.modules.shared.monitoring.metrics import (
+    HTTP_REQUEST_DURATION,
+    HTTP_REQUESTS_TOTAL,
+)
+
 
 def createApp(config: Settings | None = None) -> Flask:
     """Application factory pattern"""
     app = Flask(__name__)
-    
+
     # Load configuration
     appConfig = config or settings
     app.config.from_object(appConfig)
-    
+
     # Ensure data directories exist
     appConfig.dataDir.mkdir(parents=True, exist_ok=True)
     appConfig.logsDir.mkdir(parents=True, exist_ok=True)
@@ -29,10 +37,10 @@ def createApp(config: Settings | None = None) -> Flask:
     appConfig.corpusDir.mkdir(parents=True, exist_ok=True)
     appConfig.tokenizerDir.mkdir(parents=True, exist_ok=True)
     appConfig.chatHistoryDir.mkdir(parents=True, exist_ok=True)
-    
+
     # Initialize Flask-Sock for WebSocket chat
     chatSock.init_app(app)
-    
+
     # Register blueprints
     app.register_blueprint(corpusBlueprint)
     app.register_blueprint(tokenizerBlueprint)
@@ -45,16 +53,43 @@ def createApp(config: Settings | None = None) -> Flask:
         view_func=createCompletion,
         methods=["POST"],
     )
-    
+
+    @app.before_request
+    def startMetricsTimer():
+        request.environ["riah_metrics_start"] = time.perf_counter()
+
+    @app.after_request
+    def recordMetrics(response):
+        startedAt = request.environ.get("riah_metrics_start")
+        if startedAt is not None:
+            duration = time.perf_counter() - startedAt
+            endpoint = request.endpoint or "unknown"
+            HTTP_REQUEST_DURATION.labels(
+                method=request.method,
+                endpoint=endpoint,
+            ).observe(duration)
+            HTTP_REQUESTS_TOTAL.labels(
+                method=request.method,
+                endpoint=endpoint,
+                status=str(response.status_code),
+            ).inc()
+        return response
+
+    @app.route("/metrics")
+    def metrics():
+        return generate_latest(), 200, {"Content-Type": CONTENT_TYPE_LATEST}
+
     # Health check endpoint
     @app.route("/health")
     def health():
-        return jsonify({
-            "status": "ok",
-            "version": appConfig.appVersion,
-            "env": appConfig.appEnv,
-        })
-    
+        return jsonify(
+            {
+                "status": "ok",
+                "version": appConfig.appVersion,
+                "env": appConfig.appEnv,
+            }
+        )
+
     # Global error handler
     @app.errorhandler(Exception)
     def handleError(e):
@@ -62,21 +97,24 @@ def createApp(config: Settings | None = None) -> Flask:
             response = jsonify(e.to_dict())
             response.status_code = e.statusCode
             return response
-        
+
         # Log unexpected errors
         app.logger.exception("Unhandled error")
-        response = jsonify({
-            "error": {
-                "code": "INTERNAL_ERROR",
-                "message": "Erreur interne du serveur",
-                "details": {},
+        response = jsonify(
+            {
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Erreur interne du serveur",
+                    "details": {},
+                }
             }
-        })
+        )
         response.status_code = 500
         return response
-    
+
     # CORS headers for development
     if appConfig.debug:
+
         @app.after_request
         def addCorsHeaders(response):
             origin = request.headers.get("Origin")
@@ -86,7 +124,7 @@ def createApp(config: Settings | None = None) -> Flask:
                 response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
                 response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
             return response
-    
+
     return app
 
 

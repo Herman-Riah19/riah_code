@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: riah-config
+data:
+  APP_ENV: production
+  PORT: "5000"

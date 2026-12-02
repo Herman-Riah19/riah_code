@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: riah-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: riah-backend
+  template:
+    metadata:
+      labels:
+        app: riah-backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/owner/riah_code/backend:latest
+          ports:
+            - containerPort: 5000
+          env:
+            - name: APP_ENV
+              value: production
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 30
