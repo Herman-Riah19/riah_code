@@ -10,6 +10,8 @@ from apps.modules.shared.config import Settings, settings
 from apps.modules.corpus import corpusBlueprint
 from apps.modules.tokenizer import tokenizerBlueprint
 from apps.modules.model import trainingBlueprint, inferenceBlueprint
+from apps.modules.chat import chatBlueprint, chatSock
+from apps.modules.chat.controllers.chatController import createCompletion
 from apps.modules.shared.kernel.exceptions import RiahAppError
 
 def createApp(config: Settings | None = None) -> Flask:
@@ -28,14 +30,21 @@ def createApp(config: Settings | None = None) -> Flask:
     appConfig.tokenizerDir.mkdir(parents=True, exist_ok=True)
     appConfig.chatHistoryDir.mkdir(parents=True, exist_ok=True)
     
-    # Initialize Flask-Sock for WebSocket (when chat module is ready)
-    # chatSock.init_app(app)
+    # Initialize Flask-Sock for WebSocket chat
+    chatSock.init_app(app)
     
     # Register blueprints
     app.register_blueprint(corpusBlueprint)
     app.register_blueprint(tokenizerBlueprint)
     app.register_blueprint(trainingBlueprint)
     app.register_blueprint(inferenceBlueprint)
+    app.register_blueprint(chatBlueprint)
+    app.add_url_rule(
+        "/v1/chat/completions",
+        endpoint="openaiChatCompletions",
+        view_func=createCompletion,
+        methods=["POST"],
+    )
     
     # Health check endpoint
     @app.route("/health")

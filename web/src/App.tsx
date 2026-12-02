@@ -5,22 +5,13 @@ import { TrainingPage } from '@/pages/TrainingPage'
 import { DashboardTemplate } from '@/components/templates/DashboardTemplate'
 import { Box } from '@/components/atoms/Box'
 import { Text } from '@/components/atoms/Text'
+import { ChatInterface } from '@/features/chat'
 
 function HomeContent() {
   return (
     <Box className="p-4">
       <Text size="md" color="muted">
         Bienvenue sur Riah Code - Plateforme d entrainement et d inference
-      </Text>
-    </Box>
-  )
-}
-
-function InferenceContent() {
-  return (
-    <Box className="p-4">
-      <Text size="md" color="muted">
-        Page Inference - bientot disponible
       </Text>
     </Box>
   )
@@ -35,7 +26,7 @@ function App() {
           <Route path="/corpus" element={<CorpusPage />} />
           <Route path="/tokenizer" element={<TokenizerPage />} />
           <Route path="/training" element={<TrainingPage />} />
-          <Route path="/inference" element={<InferenceContent />} />
+          <Route path="/inference" element={<ChatInterface />} />
         </Routes>
       </DashboardTemplate>
     </BrowserRouter>
