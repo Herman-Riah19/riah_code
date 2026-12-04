@@ -1,42 +1,41 @@
 # Riah Code
 
-Riah Code est une plateforme expérimentale pour préparer des corpus, entraîner
-des tokenizers et des modèles de langage, puis tester leur inférence depuis une
-API Flask et un tableau de bord React.
+Riah Code is an experimental platform for collecting and preparing text corpora,
+training BPE tokenizers, training Transformer language models, and testing
+model inference through a Flask API and a React dashboard.
 
-> **État du projet :** en développement. Lancer les tests et les vérifications
-localement avant de partager une modification. Le workflow CI automatique est
-désactivé ; aucun serveur ou runner auto-hébergé n'est requis pour le
-développement local.
+> **Project status:** under active development. Run the local test and quality
+> checks before sharing changes.
 
-## Fonctionnalités
+## Features
 
-- **Corpus** : collecte, nettoyage, déduplication et préparation des données.
-- **Tokenizer** : entraînement BPE et encodage de corpus.
-- **Modèles** : architecture Transformer, entraînement, checkpoints et inférence.
-- **Chat** : API de conversation et streaming WebSocket.
-- **Interface web** : tableau de bord React pour le corpus, le tokenizer et
-  l'entraînement.
-- **Observabilité** : endpoints de santé et Prometheus, configuration Docker,
-  sauvegarde et restauration locales.
+- Corpus collection, cleaning, deduplication, and shard preparation
+- BPE tokenizer training and corpus encoding
+- Transformer architecture, training runs, checkpoints, and inference
+- REST and WebSocket chat support
+- OpenAI-compatible chat completions endpoint
+- React dashboard for corpus, tokenizer, model, and chat workflows
+- Health and Prometheus metrics endpoints
+- Docker Compose deployment and local monitoring with Prometheus and Grafana
 
-## Technologies
+## Technology Stack
 
-- Backend : Python 3.11+, Flask, PyTorch, Transformers et SQLite.
-- Frontend : React 19, TypeScript et Vite.
-- Déploiement local facultatif : Docker Compose.
+- **Backend:** Python 3.11, Flask, Flask-Sock, PyTorch, Transformers
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS
+- **Data:** SQLite and Python data-processing libraries
+- **Monitoring:** Prometheus and Grafana
+- **Deployment:** Docker and Docker Compose
 
-## Prérequis
+## Prerequisites
 
-- Python 3.11 ou plus récent.
-- Node.js 20+ et npm pour le tableau de bord.
-- PyTorch compatible avec votre environnement si vous utilisez les fonctions
-  d'entraînement/inférence. CUDA est facultatif.
-- Docker Desktop uniquement pour le lancement via Docker Compose.
+- Python 3.11 or newer
+- Node.js 20 or newer and npm
+- NVIDIA GPU and CUDA-compatible PyTorch for GPU training (optional)
+- Docker Desktop for the containerized setup (optional)
 
-## Installation locale
+## Installation
 
-Depuis la racine du dépôt, dans PowerShell :
+From the repository root on Windows PowerShell:
 
 ```powershell
 py -3.11 -m venv .venv
@@ -45,95 +44,143 @@ py -3.11 -m venv .venv
 npm --prefix web ci --legacy-peer-deps
 ```
 
-Le paquet PyTorch peut être volumineux. Pour choisir une version adaptée à votre
-GPU ou installer une version CPU, suivez les instructions d'installation
-officielles de PyTorch avant d'installer les dépendances du projet.
+PyTorch installations can be large. Install the CPU or CUDA build that matches
+your environment by following the official PyTorch installation instructions.
 
-## Démarrer l'application
+## Running Locally
 
-Démarrez l'API backend dans un terminal :
+Start the Flask API:
 
 ```powershell
 .\.venv\Scripts\python.exe run.py
 ```
 
-L'API est disponible par défaut sur `http://localhost:5000`. Vérifiez son état
-avec `http://localhost:5000/health` ; les métriques Prometheus sont exposées sur
-`http://localhost:5000/metrics`.
+The API listens on `http://localhost:5000` by default.
 
-Démarrez le tableau de bord dans un autre terminal :
+- Health check: `http://localhost:5000/health`
+- Prometheus metrics: `http://localhost:5000/metrics`
+
+In a second terminal, start the React dashboard:
 
 ```powershell
 npm --prefix web run dev
 ```
 
-Vite affiche l'adresse locale à ouvrir dans le navigateur (généralement
-`http://localhost:5173`).
+Vite prints the local dashboard URL, usually `http://localhost:5173`.
 
-Les paramètres backend peuvent être fournis via des variables d'environnement
-ou un fichier `.env` à la racine. Consultez
-[`apps/modules/shared/config.py`](apps/modules/shared/config.py) pour les noms
-et valeurs par défaut.
+Backend settings can be configured with environment variables or a `.env` file
+in the repository root. See [apps/modules/shared/config.py](apps/modules/shared/config.py)
+for available settings and defaults.
 
-## Tests et qualité
+## API Overview
 
-Le CI GitHub automatique n'est pas activé. Exécutez les vérifications localement
-depuis PowerShell :
+The application registers corpus, tokenizer, training, inference, and chat
+routes with Flask. The main entry point is [run.py](run.py).
+
+The chat completions endpoint is available at:
+
+```text
+POST /v1/chat/completions
+```
+
+Additional chat and model routes are implemented in
+[apps/modules/chat/](apps/modules/chat/) and
+[apps/modules/model/](apps/modules/model/).
+
+## Testing and Quality
+
+The test runner prefers `.venv\Scripts\python.exe`, so it can use the
+CUDA-enabled PyTorch installation when available.
 
 ```powershell
 .\scripts\runTests.ps1 -Suite fast
-.\.venv\Scripts\python.exe -m ruff check --select F apps\ tests\
-.\.venv\Scripts\python.exe -m ruff format --check apps\ tests\ conftest.py
-.\.venv\Scripts\python.exe -m mypy apps\
-npm --prefix web run lint
-npm --prefix web run build
+.\scripts\runTests.ps1 -Suite unit
+.\scripts\runTests.ps1 -Suite integration
 ```
 
-Pour lancer la suite GPU et exiger CUDA :
+Run the GPU suite and require CUDA to be available:
 
 ```powershell
 .\scripts\runTests.ps1 -Suite gpu -RequireGpu
 ```
 
-## Lancement avec Docker Compose
+Run the backend quality checks:
 
-Docker Compose est une option pour exécuter localement les services et le
-monitoring :
+```powershell
+.\.venv\Scripts\python.exe -m ruff check --select F apps\ tests\
+.\.venv\Scripts\python.exe -m ruff format --check apps\ tests\ conftest.py
+.\.venv\Scripts\python.exe -m mypy apps\
+```
+
+Run the frontend checks:
+
+```powershell
+npm --prefix web run lint
+npm --prefix web run build
+```
+
+Storybook is also available:
+
+```powershell
+npm --prefix web run storybook
+```
+
+## Docker Compose
+
+Start the backend, frontend, Redis, Prometheus, and Grafana:
 
 ```powershell
 docker compose -f docker\docker-compose.yml up --build
 ```
 
-Le profil GPU est défini séparément :
+Default container URLs:
+
+| Service | URL |
+| --- | --- |
+| Frontend | `http://localhost:3000` |
+| Backend | `http://localhost:5000` |
+| Prometheus | `http://localhost:9090` |
+| Grafana | `http://localhost:3001` |
+| Redis | `localhost:6379` |
+
+The GPU Compose configuration is provided separately:
 
 ```powershell
 docker compose -f docker\docker-compose.yml -f docker\docker-compose.gpu.yml up --build
 ```
 
-## Organisation du dépôt
+## Repository Structure
 
 ```text
-apps/                  API Flask, modules métier et services ML
-web/                   Application React, TypeScript et Vite
-tests/                 Tests unitaires et d'intégration
-PRD/                   Spécifications fonctionnelles et techniques
-docker/                Images Docker et configurations Compose
-monitoring/            Configuration Prometheus et Grafana
-scripts/               Tests, sauvegarde, restauration et santé
-migrations/            Migrations de données
+apps/                   Flask API and backend modules
+apps/modules/corpus/    Corpus collection and preparation
+apps/modules/tokenizer/ BPE training and encoding
+apps/modules/model/     Transformer models, training, and inference
+apps/modules/chat/      REST and WebSocket chat
+web/                    React, TypeScript, and Vite dashboard
+tests/                  Unit, integration, GPU, and ML tests
+PRD/                    Functional and technical specifications
+docker/                 Dockerfiles and Compose configurations
+monitoring/             Prometheus and Grafana configuration
+scripts/                Test, backup, restore, and maintenance utilities
+migrations/             Data migrations
 ```
 
-## Automatisation de publication
+## CI and Container Publishing
 
-Le workflow de construction d'images dans
-[`.github/workflows/build.yml`](.github/workflows/build.yml) est indépendant du
-CI de tests et s'exécute lors de la publication d'un tag `v*`. Il construit et
-publie des images sur GitHub Container Registry si les permissions du dépôt le
-permettent. Il ne déploie pas l'application sur un serveur.
+[ci.yml](.github/workflows/ci.yml) runs backend and frontend checks for pushes
+and pull requests.
+
+[build.yml](.github/workflows/build.yml) builds and publishes backend and
+frontend images to GitHub Container Registry when a `v*` tag is pushed.
 
 ## Documentation
 
-- [Spécifications du déploiement et du monitoring](PRD/RC_6_deploiement_monitoring.md)
-- [Spécifications des tests et critères qualité](PRD/RC_7_tests_qualite.md)
-- [Règles backend](CODING_RULES.md)
-- [Règles frontend](web/CODING_RULES.md)
+- [Corpus specification](PRD/RC_2_module_corpus.md)
+- [Tokenizer specification](PRD/RC_3_module_tokenizer.md)
+- [Model specification](PRD/RC_4_module_model.md)
+- [Chat and inference specification](PRD/RC_5_module_chat_inference.md)
+- [Deployment and monitoring specification](PRD/RC_6_deploiement_monitoring.md)
+- [Testing and quality specification](PRD/RC_7_tests_qualite.md)
+- [Backend coding rules](CODING_RULES.md)
+- [Frontend coding rules](web/CODING_RULES.md)
