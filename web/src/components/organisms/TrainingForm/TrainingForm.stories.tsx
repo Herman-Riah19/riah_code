@@ -24,6 +24,7 @@ const values = {
   valRatio: 0.1,
   batchSize: 8,
   seqLen: 512,
+  stride: 0,
   maxSteps: 100000,
   lr: 3e-4,
   warmupSteps: 2000,

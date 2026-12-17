@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { modelExportApi } from '@/services/modelExportApi'
 import { trainingApi, createTrainingStream } from '@/services/trainingApi'
+import { parsePromptLines } from '@/utils/evaluation'
+import type { EvaluationMode, EvaluationReport } from '@/types/evaluation'
 import type {
   CheckpointInfo,
   GenerationOutput,
@@ -26,6 +29,13 @@ const DEFAULT_CHECKPOINT_INTERVAL = 5000
 const DEFAULT_DTYPE = 'bf16' as const
 const DEFAULT_DECAY_STEPS = 100_000
 const DEFAULT_EVAL_STEPS = 100
+const DEFAULT_EVALUATION_EVAL_STEPS = 50
+const DEFAULT_EVALUATION_BATCH_SIZE = 8
+const DEFAULT_EVALUATION_PROMPTS = [
+  "Qui est Jesus-Christ ?",
+  "Que raconte le livre de la Genese ?",
+  "Que sais-tu sur Madagascar ?",
+].join('\n')
 
 function toMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : 'Erreur inattendue'
@@ -78,6 +88,7 @@ export function useTrainingDashboard() {
   const [valRatio, setValRatio] = useState(0.1)
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE)
   const [seqLen, setSeqLen] = useState(DEFAULT_SEQ_LEN)
+  const [stride, setStride] = useState(0)
   const [maxSteps, setMaxSteps] = useState(DEFAULT_MAX_STEPS)
   const [lr, setLr] = useState(DEFAULT_LR)
   const [warmupSteps, setWarmupSteps] = useState(DEFAULT_WARMUP_STEPS)
@@ -86,15 +97,25 @@ export function useTrainingDashboard() {
   const [dtype, setDtype] = useState<TrainingDashboardState['dtype']>(DEFAULT_DTYPE)
 
   // Evaluation
-  const [evalPrompt, setEvalPrompt] = useState('Qu\'est-ce que l\'intelligence artificielle ?')
+  const [evalPrompt, setEvalPrompt] = useState("Qu'est-ce que l'intelligence artificielle ?")
   const [evalResult, setEvalResult] = useState<GenerationOutput | null>(null)
   const [isEvaluating, setIsEvaluating] = useState(false)
+  const [evaluationMode, setEvaluationMode] = useState<EvaluationMode>('qualitative')
+  const [evaluationCheckpointId, setEvaluationCheckpointId] = useState('')
+  const [evaluationEvalSteps, setEvaluationEvalSteps] = useState(DEFAULT_EVALUATION_EVAL_STEPS)
+  const [evaluationBatchSize, setEvaluationBatchSize] = useState(DEFAULT_EVALUATION_BATCH_SIZE)
+  const [evaluationStride, setEvaluationStride] = useState(0)
+  const [evaluationReport, setEvaluationReport] = useState<EvaluationReport | null>(null)
+  const [evaluationHistory, setEvaluationHistory] = useState<EvaluationReport[]>([])
+  const [evaluationPromptsText, setEvaluationPromptsText] = useState(DEFAULT_EVALUATION_PROMPTS)
+  const [evaluationError, setEvaluationError] = useState<string | null>(null)
 
   // SSE stream ref
   const streamRef = useRef<ReturnType<typeof createTrainingStream> | null>(null)
   const unsubscribeRef = useRef<(() => void) | null>(null)
 
   const clearError = useCallback(() => setError(null), [])
+  const clearEvaluationError = useCallback(() => setEvaluationError(null), [])
 
   const setFormField = useCallback(<K extends keyof TrainingDashboardState>(key: K, value: TrainingDashboardState[K]) => {
     switch (key) {
@@ -114,6 +135,7 @@ export function useTrainingDashboard() {
       case 'valRatio': setValRatio(value as number); break
       case 'batchSize': setBatchSize(value as number); break
       case 'seqLen': setSeqLen(value as number); break
+      case 'stride': setStride(value as number); break
       case 'maxSteps': setMaxSteps(value as number); break
       case 'lr': setLr(value as number); break
       case 'warmupSteps': setWarmupSteps(value as number); break
@@ -121,6 +143,12 @@ export function useTrainingDashboard() {
       case 'checkpointInterval': setCheckpointInterval(value as number); break
       case 'dtype': setDtype(value as 'fp32' | 'fp16' | 'bf16'); break
       case 'evalPrompt': setEvalPrompt(value as string); break
+      case 'evaluationMode': setEvaluationMode(value as EvaluationMode); break
+      case 'evaluationCheckpointId': setEvaluationCheckpointId(value as string); break
+      case 'evaluationEvalSteps': setEvaluationEvalSteps(value as number); break
+      case 'evaluationBatchSize': setEvaluationBatchSize(value as number); break
+      case 'evaluationStride': setEvaluationStride(value as number); break
+      case 'evaluationPromptsText': setEvaluationPromptsText(value as string); break
       default:
         // For other fields, we'll handle them individually
         break
@@ -175,6 +203,17 @@ export function useTrainingDashboard() {
   const selectJob = useCallback((job: TrainingJob) => {
     setActiveJob(job)
     setEvalResult(null)
+    setEvaluationError(null)
+    setEvaluationReport(null)
+    setEvaluationCheckpointId('')
+  }, [])
+
+  const loadEvaluations = useCallback(async (jobId: string) => {
+    try {
+      setEvaluationHistory(await modelExportApi.listJobEvaluations(jobId))
+    } catch (cause) {
+      setEvaluationError(toMessage(cause))
+    }
   }, [])
 
   const dismissJob = useCallback(() => {
@@ -321,6 +360,7 @@ export function useTrainingDashboard() {
         valRatio,
         batchSize,
         seqLen,
+        stride: stride > 0 ? stride : undefined,
         maxSteps,
         lr,
         warmupSteps,
@@ -362,7 +402,7 @@ export function useTrainingDashboard() {
     } finally {
       setIsSubmitting(false)
     }
-  }, [preset, modelName, trainingMode, sftDataset, valRatio, batchSize, seqLen, maxSteps, lr, warmupSteps, evalInterval, checkpointInterval, dtype])
+  }, [preset, modelName, trainingMode, sftDataset, valRatio, batchSize, seqLen, stride, maxSteps, lr, warmupSteps, evalInterval, checkpointInterval, dtype])
 
   const cancelJob = useCallback(async (jobId: string) => {
     try {
@@ -389,7 +429,7 @@ export function useTrainingDashboard() {
 
   const evaluate = useCallback(async (jobId: string, prompt: string) => {
     setIsEvaluating(true)
-    setError(null)
+    setEvaluationError(null)
     try {
       const result = await trainingApi.evaluate(jobId, {
         prompt,
@@ -402,11 +442,82 @@ export function useTrainingDashboard() {
       })
       setEvalResult(result)
     } catch (cause) {
-      setError(toMessage(cause))
+      setEvaluationError(toMessage(cause))
     } finally {
       setIsEvaluating(false)
     }
   }, [])
+
+  const resolveEvaluationCheckpointId = useCallback(
+    (jobId: string): string | undefined => {
+      if (evaluationCheckpointId) return evaluationCheckpointId
+      const jobCheckpoints = checkpoints.filter(
+        (checkpoint) => checkpoint.metadata?.runId === jobId,
+      )
+      const target = jobCheckpoints.find((checkpoint) => checkpoint.isBest) ?? jobCheckpoints[0]
+      return target?.id
+    },
+    [checkpoints, evaluationCheckpointId],
+  )
+
+  const evaluateQuantitative = useCallback(
+    async (jobId: string) => {
+      setIsEvaluating(true)
+      setEvaluationError(null)
+      try {
+        const report = await modelExportApi.evaluateJob(jobId, {
+          checkpointId: resolveEvaluationCheckpointId(jobId),
+          evalSteps: evaluationEvalSteps,
+          batchSize: evaluationBatchSize,
+          stride: evaluationStride > 0 ? evaluationStride : undefined,
+        })
+        setEvaluationReport(report)
+        setEvaluationHistory((previous) => [
+          report,
+          ...previous.filter((entry) => entry.evaluationId !== report.evaluationId),
+        ])
+      } catch (cause) {
+        setEvaluationError(toMessage(cause))
+      } finally {
+        setIsEvaluating(false)
+      }
+    },
+    [
+      evaluationBatchSize,
+      evaluationEvalSteps,
+      evaluationStride,
+      resolveEvaluationCheckpointId,
+    ],
+  )
+
+  const runPromptSuite = useCallback(
+    async (jobId: string) => {
+      const prompts = parsePromptLines(evaluationPromptsText)
+      if (prompts.length === 0) {
+        setEvaluationError('Ajoutez au moins un prompt (un par ligne).')
+        return
+      }
+      setIsEvaluating(true)
+      setEvaluationError(null)
+      try {
+        const report = await modelExportApi.runPromptSuite({
+          checkpointId: resolveEvaluationCheckpointId(jobId),
+          prompts,
+          maxTokens: 128,
+          temperature: 0.7,
+          topK: 50,
+          topP: 0.9,
+          repetitionPenalty: 1.1,
+        })
+        setEvaluationReport(report)
+      } catch (cause) {
+        setEvaluationError(toMessage(cause))
+      } finally {
+        setIsEvaluating(false)
+      }
+    },
+    [evaluationPromptsText, resolveEvaluationCheckpointId],
+  )
 
   const refresh = useCallback(async () => {
     setError(null)
@@ -427,6 +538,19 @@ export function useTrainingDashboard() {
       window.clearTimeout(timer)
     }
   }, [loadJobs, loadPresets, loadCheckpoints, loadSftDatasets])
+
+  // Reload evaluation history whenever the selected job changes.
+  useEffect(() => {
+    if (!activeJobId) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      void loadEvaluations(activeJobId)
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [activeJobId, loadEvaluations])
 
   // Cleanup on unmount
   useEffect(() => {
@@ -453,6 +577,7 @@ export function useTrainingDashboard() {
     valRatio,
     batchSize,
     seqLen,
+    stride,
     maxSteps,
     lr,
     warmupSteps,
@@ -462,6 +587,22 @@ export function useTrainingDashboard() {
     evalPrompt,
     evalResult,
     isEvaluating,
+    evaluationMode,
+    evaluationCheckpointId,
+    evaluationEvalSteps,
+    evaluationBatchSize,
+    evaluationStride,
+    evaluationReport,
+    evaluationHistory,
+    evaluationPromptsText,
+    evaluationError,
+    setEvaluationMode,
+    setEvaluationCheckpointId,
+    setEvaluationEvalSteps,
+    setEvaluationBatchSize,
+    setEvaluationStride,
+    setEvaluationPromptsText,
+    clearEvaluationError,
     loadJobs,
     startTraining,
     cancelJob,
@@ -472,7 +613,10 @@ export function useTrainingDashboard() {
     loadCheckpoints,
     loadPresets,
     loadSftDatasets,
+    loadEvaluations,
     evaluate,
+    evaluateQuantitative,
+    runPromptSuite,
     setFormField,
     clearError,
     refresh,

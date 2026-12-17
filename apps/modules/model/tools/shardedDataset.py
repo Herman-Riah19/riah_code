@@ -43,6 +43,7 @@ class ShardedTokenDataset(IterableDataset[dict[str, torch.Tensor]]):
         epoch: int = 0,
         validate: bool = True,
         vocabSize: int | None = None,
+        stride: int | None = None,
     ) -> None:
         if seqLen < 1:
             raise ValueError("seqLen must be >= 1")
@@ -50,8 +51,12 @@ class ShardedTokenDataset(IterableDataset[dict[str, torch.Tensor]]):
             raise ValueError("seed must be >= 0")
         if vocabSize is not None and vocabSize < 1:
             raise ValueError("vocabSize must be >= 1")
+        resolvedStride = seqLen if stride is None else stride
+        if resolvedStride < 1 or resolvedStride > seqLen:
+            raise ValueError("stride must satisfy 1 <= stride <= seqLen")
 
         self._seqLen = seqLen
+        self._stride = resolvedStride
         self._shuffle = shuffle
         self._seed = seed
         self._epoch = epoch
@@ -67,6 +72,11 @@ class ShardedTokenDataset(IterableDataset[dict[str, torch.Tensor]]):
     def seqLen(self) -> int:
         """Number of input tokens per window."""
         return self._seqLen
+
+    @property
+    def stride(self) -> int:
+        """Token offset between two consecutive windows."""
+        return self._stride
 
     @property
     def shardPaths(self) -> list[Path]:
@@ -92,8 +102,14 @@ class ShardedTokenDataset(IterableDataset[dict[str, torch.Tensor]]):
         total = 0
         for path in self._shardPaths:
             for entry in self._loadIndex(path):
-                total += max(0, (entry["length"] - 1) // self._seqLen)
+                total += self._windowCount(entry["length"])
         return total
+
+    def _windowCount(self, documentLength: int) -> int:
+        """Count windows of `seqLen + 1` tokens spaced by `stride`."""
+        if documentLength < self._seqLen + 1:
+            return 0
+        return (documentLength - 1 - self._seqLen) // self._stride + 1
 
     def __iter__(self) -> Iterator[dict[str, torch.Tensor]]:
         """Yield shuffled windows, splitting shards across data-loader workers."""
@@ -127,9 +143,9 @@ class ShardedTokenDataset(IterableDataset[dict[str, torch.Tensor]]):
         tokens = np.memmap(shardPath, dtype=np.uint16, mode="r")
         try:
             for entry in entries:
-                windowCount = max(0, (entry["length"] - 1) // self._seqLen)
+                windowCount = self._windowCount(entry["length"])
                 for windowIndex in range(windowCount):
-                    offset = entry["offset"] + windowIndex * self._seqLen
+                    offset = entry["offset"] + windowIndex * self._stride
                     window = np.asarray(
                         tokens[offset : offset + self._seqLen + 1],
                         dtype=np.int64,

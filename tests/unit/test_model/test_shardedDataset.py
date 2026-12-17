@@ -247,6 +247,57 @@ class TestShardedTokenDatasetPaths:
             ShardedTokenDataset([shard], seqLen=4, seed=-1)
 
 
+class TestShardedTokenDatasetStride:
+    """Sliding windows with configurable stride."""
+
+    def test_default_stride_matches_seq_len(self, tmp_path: Path) -> None:
+        shard = writeTinyShard(tmp_path, documentCount=2, documentLength=12)
+
+        dataset = ShardedTokenDataset([shard], seqLen=4)
+        explicit = ShardedTokenDataset([shard], seqLen=4, stride=4)
+
+        assert dataset.stride == 4
+        assert len(dataset) == len(explicit)
+        assert firstTokens(collect(dataset)) == firstTokens(collect(explicit))
+
+    def test_stride_increases_window_count_with_exact_offsets(self, tmp_path: Path) -> None:
+        shard = writeTokenShard(tmp_path / "shard.bin", [list(range(12))], vocabSize=16)
+        dataset = ShardedTokenDataset([shard], seqLen=4, stride=2)
+
+        windows = collect(dataset)
+
+        # Windows start at 0, 2, 4, 6: each needs tokens [start..start+4].
+        assert len(dataset) == 4
+        assert firstTokens(windows) == [0, 2, 4, 6]
+        for window, start in zip(windows, [0, 2, 4, 6], strict=True):
+            assert int(window["input_ids"][0]) == start
+            torch.testing.assert_close(
+                window["labels"],
+                torch.arange(start + 1, start + 5),
+            )
+
+    def test_stride_never_crosses_document_boundaries(self, tmp_path: Path) -> None:
+        documents = [list(range(100, 111)), list(range(200, 211))]
+        shard = writeTokenShard(tmp_path / "shard.bin", documents, vocabSize=512)
+
+        windows = collect(ShardedTokenDataset([shard], seqLen=4, stride=3))
+        firstDocument = [window for window in windows if int(window["input_ids"].min()) < 200]
+        secondDocument = [window for window in windows if int(window["input_ids"].min()) >= 200]
+
+        assert len(windows) == 2 * 3
+        assert len(firstDocument) == 3
+        assert len(secondDocument) == 3
+        assert all(int(window["labels"].max()) < 200 for window in firstDocument)
+        assert all(int(window["input_ids"].min()) >= 200 for window in secondDocument)
+
+    @pytest.mark.parametrize("stride", [0, -1, 5])
+    def test_invalid_stride_raises(self, tmp_path: Path, stride: int) -> None:
+        shard = writeTinyShard(tmp_path)
+
+        with pytest.raises(ValueError, match="stride"):
+            ShardedTokenDataset([shard], seqLen=4, stride=stride)
+
+
 class TestShardedTokenDatasetShuffle:
     """Deterministic shuffling driven by the epoch."""
 

@@ -104,6 +104,20 @@ class TestTrainingControllerStart:
         assert response.status_code == 400
         assert errorCode(response) == "VALIDATION_ERROR"
 
+    def test_start_rejects_stride_above_seq_len(self, training: TrainingContext) -> None:
+        response = training.start(seqLen=8, stride=9)
+
+        assert response.status_code == 400
+        error = response.get_json()["error"]
+        assert error["code"] == "VALIDATION_ERROR"
+        assert "stride" in error["message"]
+
+    def test_start_accepts_stride_within_seq_len(self, training: TrainingContext) -> None:
+        response = training.start(seqLen=8, stride=4)
+
+        assert response.status_code == 202
+        assert response.get_json()["status"] == "completed"
+
     def test_start_requires_json_content_type(self, training: TrainingContext) -> None:
         response = training.client.post(
             "/api/training/jobs",

@@ -10,6 +10,7 @@ from typing import Any
 from flask import Blueprint, Response, jsonify, request, stream_with_context
 
 from apps.modules.corpus.repositories.corpusRepository import CorpusRepository
+from apps.modules.model.models.generationModel import GenerateRequest
 from apps.modules.shared.chatTemplate import formatEvaluationPrompt
 from apps.modules.shared.config import settings
 from apps.modules.shared.decorators.auth import requireAuth
@@ -21,7 +22,7 @@ from apps.modules.shared.services.jobService import JobService
 from apps.modules.tokenizer.repositories.tokenizerRepository import TokenizerRepository
 
 from ..ml.modelRunner import ModelRunner
-from ..models.generationModel import GenerateRequest
+from ..models.evaluationModel import EvaluateJobRequest, EvaluationRequest
 from ..models.modelConfig import ModelConfig
 from ..models.trainingModel import TrainingConfig, TrainingResumeRequest, TrainingStartRequest
 from ..repositories.checkpointRepository import CheckpointRepository
@@ -274,6 +275,47 @@ def evaluateCheckpoint(validated: GenerateRequest, user: Any, jobId: str) -> Any
     result = inference_service.generate(prompt, options, best_ckpt.id)
 
     return jsonify(result.toDict())
+
+
+@trainingBlueprint.route("/jobs/<jobId>/evaluations", methods=["POST"])
+@requireAuth
+@validateInput(EvaluateJobRequest)
+def evaluateCheckpointWithInference(validated: EvaluateJobRequest, user: Any, jobId: str) -> Any:
+    """Evaluate a job checkpoint: qualitative with `prompt`, quantitative otherwise."""
+    if validated.prompt is not None:
+        from apps.modules.model.controllers.inferenceController import InferenceContainer
+
+        service = TrainingContainer.getService()
+        job_checkpoints = service.listJobCheckpoints(jobId, user.id)
+        if not job_checkpoints:
+            raise ValidationError("Aucun checkpoint trouve pour ce job")
+
+        # Use best checkpoint or latest
+        best_ckpt = next((c for c in job_checkpoints if c.isBest), job_checkpoints[0])
+
+        inference_service = InferenceContainer.getService()
+        options = validated.toOptions()
+        trainingMode = (
+            best_ckpt.trainingConfig.trainingMode if best_ckpt.trainingConfig is not None else None
+        )
+        prompt = formatEvaluationPrompt(validated.prompt, trainingMode)
+        result = inference_service.generate(prompt, options, best_ckpt.id)
+        return jsonify(result.toDict())
+
+    from apps.modules.model.controllers.evaluationController import EvaluationContainer
+
+    request = EvaluationRequest(
+        checkpointId=validated.checkpointId,
+        evalSteps=validated.evalSteps,
+        batchSize=validated.batchSize,
+        stride=validated.stride,
+    )
+    report = EvaluationContainer.getService().evaluateCheckpoint(
+        request,
+        jobId=jobId,
+        userId=user.id,
+    )
+    return jsonify(report.toDict())
 
 
 def _intArg(

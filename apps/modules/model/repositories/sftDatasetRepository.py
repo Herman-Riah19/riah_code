@@ -7,7 +7,8 @@ from pathlib import Path
 
 from apps.modules.shared.kernel.exceptions import ResourceNotFoundError, ValidationError
 
-from ..models.sftModel import SftDatasetSummary, loadSftExamples
+from ..models.sftModel import SftDatasetSummary
+from ..tools.sftConverters import loadNormalizedSftExamples
 
 DATASET_SUFFIX = ".jsonl"
 DATASET_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -62,8 +63,23 @@ class SftDatasetRepository:
             )
         return candidate
 
+    def convertedTarget(self, name: str) -> Path:
+        """Resolve a slugified, non-colliding output path for a converted dataset."""
+        source = self.resolveDataset(name)
+        slug = re.sub(r"[^a-z0-9]+", "-", source.stem.lower()).strip("-") or "dataset"
+        target = (self._baseDir / f"{slug}.converted{DATASET_SUFFIX}").resolve()
+        baseDir = self._baseDir.resolve()
+        if not target.is_relative_to(baseDir):
+            raise ValidationError("Nom de dataset SFT invalide", details={"dataset": name})
+        if target == source.resolve():
+            raise ValidationError(
+                "La conversion ne peut pas ecraser le dataset source",
+                details={"dataset": name},
+            )
+        return target
+
     def _summarize(self, path: Path) -> SftDatasetSummary:
-        examples = loadSftExamples(path)
+        formatName, examples = loadNormalizedSftExamples(path)
         messageCount = 0
         assistantMessageCount = 0
         characterCount = 0
@@ -81,6 +97,7 @@ class SftDatasetRepository:
             messageCount=messageCount,
             assistantMessageCount=assistantMessageCount,
             characterCount=characterCount,
+            format=formatName,
         )
 
 

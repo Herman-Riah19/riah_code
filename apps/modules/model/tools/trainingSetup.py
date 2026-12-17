@@ -171,6 +171,7 @@ class TrainingSetup:
         self,
         shards: list[Path],
         shuffle: bool,
+        stride: int | None = None,
     ) -> DataLoader | None:
         """Build an iterable loader over the given shards."""
         if not shards:
@@ -179,6 +180,7 @@ class TrainingSetup:
         dataset = ShardedTokenDataset(
             shards,
             seqLen=config.seqLen,
+            stride=stride,
             shuffle=shuffle,
             seed=config.seed,
             vocabSize=config.modelConfig.vocabSize,

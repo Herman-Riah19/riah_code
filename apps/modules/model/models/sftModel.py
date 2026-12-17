@@ -21,6 +21,9 @@ class SftDatasetSummary:
     messageCount: int
     assistantMessageCount: int
     characterCount: int
+    format: str = "chat"
+    trainableTokenEstimate: int | None = None
+    tokenizerCompatible: bool | None = None
 
     def toDict(self) -> dict[str, Any]:
         """Serialize to camelCase primitives."""
@@ -32,6 +35,34 @@ class SftDatasetSummary:
             "messageCount": self.messageCount,
             "assistantMessageCount": self.assistantMessageCount,
             "characterCount": self.characterCount,
+            "format": self.format,
+            "trainableTokenEstimate": self.trainableTokenEstimate,
+            "tokenizerCompatible": self.tokenizerCompatible,
+        }
+
+
+@dataclass(frozen=True)
+class ConvertedSftDataset:
+    """Normalized preview and optional converted file of one SFT dataset."""
+
+    name: str
+    format: str
+    exampleCount: int
+    convertedName: str | None
+    convertedPath: Path | None
+    wroteFile: bool
+    preview: list[dict[str, Any]]
+
+    def toDict(self) -> dict[str, Any]:
+        """Serialize to camelCase primitives."""
+        return {
+            "name": self.name,
+            "format": self.format,
+            "exampleCount": self.exampleCount,
+            "convertedName": self.convertedName,
+            "convertedPath": str(self.convertedPath) if self.convertedPath else None,
+            "wroteFile": self.wroteFile,
+            "preview": [dict(entry) for entry in self.preview],
         }
 
 
@@ -109,6 +140,7 @@ def loadSftExamples(path: Path) -> list[list[dict[str, str]]]:
 
 
 __all__ = [
+    "ConvertedSftDataset",
     "SftDatasetSummary",
     "loadSftExamples",
     "parseSftLine",

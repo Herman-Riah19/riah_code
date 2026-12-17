@@ -29,7 +29,13 @@ from flask.testing import FlaskClient
 from apps.modules.corpus.controllers import corpusController
 from apps.modules.corpus.models.corpusModel import RawDocument, ScrapeResult
 from apps.modules.corpus.tools.baseScraper import BaseScraper
-from apps.modules.model.controllers import inferenceController, sftController, trainingController
+from apps.modules.model.controllers import (
+    evaluationController,
+    exportController,
+    inferenceController,
+    sftController,
+    trainingController,
+)
 from apps.modules.model.ml.modelRunner import ModelRunner
 from apps.modules.model.models.modelModel import Checkpoint, ModelConfig
 from apps.modules.model.repositories.checkpointRepository import CheckpointRepository
@@ -127,6 +133,18 @@ _CONTAINER_ATTRIBUTES: dict[type[Any], tuple[str, ...]] = {
     ),
     sftController.SftContainer: (
         "_repository",
+        "_tokenizerRepository",
+        "_service",
+    ),
+    evaluationController.EvaluationContainer: (
+        "_checkpointRepository",
+        "_tokenizerRepository",
+        "_jobRepository",
+        "_service",
+    ),
+    exportController.ExportContainer: (
+        "_checkpointRepository",
+        "_tokenizerRepository",
         "_service",
     ),
     inferenceController.InferenceContainer: (
@@ -197,6 +215,8 @@ def app(monkeypatch: pytest.MonkeyPatch, tempSettings: Settings) -> Iterator[Fla
         tokenizerController,
         trainingController,
         sftController,
+        evaluationController,
+        exportController,
         inferenceController,
     )
     for module in modules:

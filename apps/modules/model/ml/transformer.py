@@ -55,6 +55,11 @@ class TransformerLM(nn.Module):
         super().__init__()
         self.config = config
         self.embedding = TokenEmbedding(config.vocabSize, config.dim)
+        # Learned absolute positions are only used when RoPE is disabled, which
+        # keeps the architecture mappable to Hugging Face GPT-2 checkpoints.
+        self.positionEmbedding: nn.Embedding | None = None
+        if not config.useRoPE:
+            self.positionEmbedding = nn.Embedding(config.maxSeqLen, config.dim)
         self.blocks = nn.ModuleList([TransformerBlock(config) for _ in range(config.nLayers)])
         self.finalNorm = buildNormalization(config)
         self.lmHead: nn.Linear | None = None
@@ -91,6 +96,24 @@ class TransformerLM(nn.Module):
             return self.lmHead(hiddenStates)  # type: ignore[no-any-return]
         return F.linear(hiddenStates, self.embedding.embedding.weight)
 
+    def _embed(
+        self,
+        inputIds: torch.Tensor,
+        pastKeyValues: list[KVCache] | None = None,
+    ) -> torch.Tensor:
+        """Look up token embeddings, adding learned positions when RoPE is off."""
+        hiddenStates = self.embedding(inputIds)
+        if self.positionEmbedding is not None:
+            pastLen = pastKeyValues[0][0].shape[2] if pastKeyValues else 0
+            seqLen = inputIds.size(1)
+            positions = torch.arange(
+                pastLen,
+                pastLen + seqLen,
+                device=inputIds.device,
+            )
+            hiddenStates = hiddenStates + self.positionEmbedding(positions)
+        return hiddenStates  # type: ignore[no-any-return]
+
     def forward(
         self,
         inputIds: torch.Tensor,
@@ -98,7 +121,7 @@ class TransformerLM(nn.Module):
         pastKeyValues: list[KVCache] | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
         """Return `(logits, loss)`; loss is None when no targets are provided."""
-        hiddenStates = self.embedding(inputIds)
+        hiddenStates = self._embed(inputIds, pastKeyValues)
         for index, block in enumerate(self.blocks):
             pastKeyValue = pastKeyValues[index] if pastKeyValues is not None else None
             hiddenStates, _ = block(hiddenStates, pastKeyValue=pastKeyValue)
@@ -115,7 +138,7 @@ class TransformerLM(nn.Module):
         pastKeyValues: list[KVCache] | None = None,
     ) -> tuple[torch.Tensor, list[KVCache]]:
         """Return `(logits, caches)` for incremental generation."""
-        hiddenStates = self.embedding(inputIds)
+        hiddenStates = self._embed(inputIds, pastKeyValues)
         nextCaches: list[KVCache] = []
         for index, block in enumerate(self.blocks):
             pastKeyValue = pastKeyValues[index] if pastKeyValues is not None else None

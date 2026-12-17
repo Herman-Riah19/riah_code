@@ -17,7 +17,7 @@ from torch.utils.data import IterableDataset
 from apps.modules.shared.chatTemplate import encodeChatExample
 
 from ..ml.loss import IGNORE_INDEX
-from ..models.sftModel import loadSftExamples
+from .sftConverters import loadNormalizedSftExamples
 
 SFT_SPLIT = Literal["train", "val"]
 
@@ -67,7 +67,7 @@ class SftChatDataset(IterableDataset[dict[str, torch.Tensor]]):
         self._padTokenId = int(getattr(tokenizer, "padTokenId", 0))
         self._eosTokenId = int(tokenizer.eosTokenId)
 
-        examples = loadSftExamples(self._datasetPath)
+        _, examples = loadNormalizedSftExamples(self._datasetPath)
         selected = self._selectSplit(examples)
         self._encoded: list[tuple[array, bytearray]] = [
             self._encodeExample(messages) for messages in selected

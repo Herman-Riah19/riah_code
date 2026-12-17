@@ -27,6 +27,7 @@ export type TrainingFormField =
   | 'valRatio'
   | 'batchSize'
   | 'seqLen'
+  | 'stride'
   | 'maxSteps'
   | 'lr'
   | 'warmupSteps'
@@ -42,6 +43,7 @@ export interface TrainingFormValues {
   valRatio: number
   batchSize: number
   seqLen: number
+  stride: number
   maxSteps: number
   lr: number
   warmupSteps: number
@@ -210,6 +212,18 @@ export const TrainingForm: React.FC<TrainingFormProps> = ({
           }
           min={8}
           max={8192}
+          containerClassName="flex-1 min-w-[150px]"
+        />
+        <TextField
+          label="Stride"
+          type="number"
+          value={values.stride}
+          onChange={(event) =>
+            onChange('stride', parseInt(event.target.value, 10) || 0)
+          }
+          min={0}
+          max={8192}
+          helperText="0 = automatique (egal a sequence length)."
           containerClassName="flex-1 min-w-[150px]"
         />
         <TextField

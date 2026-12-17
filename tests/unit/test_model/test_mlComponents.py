@@ -240,6 +240,37 @@ class TestTransformer:
     def test_parameter_count(self, tinyModel) -> None:
         assert tinyModel.numParameters() > 0
 
+    def test_rope_models_have_no_position_embedding(self, tinyModel) -> None:
+        assert tinyModel.positionEmbedding is None
+
+    def test_no_rope_models_use_learned_position_embedding(self) -> None:
+        config = tinyModelConfig(useRoPE=False, normType="layernorm", activation="gelu")
+        model = TransformerLM(config)
+
+        assert model.positionEmbedding is not None
+        assert model.positionEmbedding.weight.shape == (config.maxSeqLen, config.dim)
+
+        tokenIds = torch.randint(0, 64, (1, 6))
+        with torch.no_grad():
+            logits, _ = model(tokenIds)
+            model.positionEmbedding.weight.zero_()
+            logitsWithoutPosition, _ = model(tokenIds)
+
+        assert logits.shape == (1, 6, config.vocabSize)
+        assert not torch.allclose(logits, logitsWithoutPosition)
+
+    def test_no_rope_cached_forward_matches_full_forward(self) -> None:
+        config = tinyModelConfig(useRoPE=False, normType="layernorm", activation="gelu")
+        model = TransformerLM(config)
+        tokenIds = torch.randint(0, 64, (1, 8))
+        with torch.no_grad():
+            fullLogits, _ = model(tokenIds)
+            prefixLogits, caches = model.forwardCached(tokenIds[:, :5])
+            suffixLogits, _ = model.forwardCached(tokenIds[:, 5:], caches)
+
+        torch.testing.assert_close(prefixLogits, fullLogits[:, :5], atol=1e-5, rtol=1e-4)
+        torch.testing.assert_close(suffixLogits, fullLogits[:, 5:], atol=1e-5, rtol=1e-4)
+
     def test_block_returns_cache_when_requested(self, tinyConfig) -> None:
         block = TransformerBlock(tinyConfig)
         hidden, cache = block(torch.randn(1, 3, tinyConfig.dim), useCache=True)

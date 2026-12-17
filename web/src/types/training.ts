@@ -3,6 +3,7 @@
  */
 
 import type { JobStatus } from '@/types/job'
+import type { EvaluationMode, EvaluationReport } from '@/types/evaluation'
 
 /** Training job progress snapshot (matches backend TrainingLoop.snapshot()). */
 export interface TrainingProgress {
@@ -69,6 +70,9 @@ export interface SftDatasetInfo {
   messageCount: number
   assistantMessageCount: number
   characterCount: number
+  format?: string
+  trainableTokenEstimate?: number | null
+  tokenizerCompatible?: boolean | null
 }
 
 /** Training configuration (mirrors backend TrainingConfig). */
@@ -83,6 +87,7 @@ export interface TrainingConfig {
   batchSize: number
   microBatchSize: number | null
   seqLen: number
+  stride?: number | null
   numWorkers: number
   optimizer: 'adamw' | 'adamw8bit' | 'lion'
   lr: number
@@ -195,6 +200,7 @@ export interface TrainStartPayload {
   batchSize: number
   microBatchSize?: number
   seqLen: number
+  stride?: number
   numWorkers: number
   optimizer: 'adamw' | 'adamw8bit' | 'lion'
   lr: number
@@ -275,6 +281,7 @@ export interface TrainingDashboardState {
   valRatio: number
   batchSize: number
   seqLen: number
+  stride: number
   maxSteps: number
   lr: number
   warmupSteps: number
@@ -286,4 +293,13 @@ export interface TrainingDashboardState {
   evalPrompt: string
   evalResult: GenerationOutput | null
   isEvaluating: boolean
+  evaluationMode: EvaluationMode
+  evaluationCheckpointId: string
+  evaluationEvalSteps: number
+  evaluationBatchSize: number
+  evaluationStride: number
+  evaluationReport: EvaluationReport | null
+  evaluationHistory: EvaluationReport[]
+  evaluationPromptsText: string
+  evaluationError: string | null
 }

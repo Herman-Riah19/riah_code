@@ -38,3 +38,6 @@ export type {
 
 export { TrainingEvaluationPanel } from './TrainingEvaluationPanel'
 export type { TrainingEvaluationPanelProps } from './TrainingEvaluationPanel'
+
+export { ModelExportPanel } from './ModelExportPanel'
+export type { ModelExportPanelProps } from './ModelExportPanel'

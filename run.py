@@ -14,6 +14,8 @@ from apps.modules.corpus import corpusBlueprint
 from apps.modules.tokenizer import tokenizerBlueprint
 from apps.modules.chat import chatBlueprint, chatSock
 from apps.modules.model import (
+    evaluationBlueprint,
+    exportBlueprint,
     inferenceBlueprint,
     sftBlueprint,
     trainingBlueprint,
@@ -42,6 +44,8 @@ def createApp(config: Settings | None = None) -> Flask:
     appConfig.corpusDir.mkdir(parents=True, exist_ok=True)
     appConfig.tokenizerDir.mkdir(parents=True, exist_ok=True)
     appConfig.chatHistoryDir.mkdir(parents=True, exist_ok=True)
+    (appConfig.dataDir / "exports").mkdir(parents=True, exist_ok=True)
+    (appConfig.dataDir / "evaluations").mkdir(parents=True, exist_ok=True)
 
     # Initialize Flask-Sock for WebSocket chat
     chatSock.init_app(app)
@@ -51,6 +55,8 @@ def createApp(config: Settings | None = None) -> Flask:
     app.register_blueprint(tokenizerBlueprint)
     app.register_blueprint(trainingBlueprint)
     app.register_blueprint(sftBlueprint)
+    app.register_blueprint(evaluationBlueprint)
+    app.register_blueprint(exportBlueprint)
     app.register_blueprint(inferenceBlueprint)
     app.register_blueprint(chatBlueprint)
     app.add_url_rule(

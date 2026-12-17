@@ -88,9 +88,18 @@ class TrainingLoop:
             self.trainLoader = self._setup.createSftLoader("train", shuffle=True)
             self.valLoader = self._setup.createSftLoader("val", shuffle=False)
         else:
-            self.trainLoader = self._setup.createLoader(config.trainShards, shuffle=True)
+            self.trainLoader = self._setup.createLoader(
+                config.trainShards,
+                shuffle=True,
+                stride=config.stride,
+            )
+            # Validation windows never overlap to avoid weighting tokens twice.
             self.valLoader = (
-                self._setup.createLoader(config.valShards, shuffle=False)
+                self._setup.createLoader(
+                    config.valShards,
+                    shuffle=False,
+                    stride=config.seqLen,
+                )
                 if config.valShards
                 else None
             )

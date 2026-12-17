@@ -17,10 +17,19 @@ import {
   type TrainingFormField,
 } from "@/components/organisms/TrainingForm";
 import { TrainingEvaluationPanel } from "@/components/organisms/TrainingEvaluationPanel";
+import { ModelExportPanel } from "@/components/organisms/ModelExportPanel";
 import { useTrainingDashboard } from "@/hooks/useTrainingDashboard";
+import { useModelExport } from "@/hooks/useModelExport";
+import { compareCheckpoints } from "@/utils/evaluation";
 import type { TrainingDashboardState } from "@/types/training";
 
-type TabId = "dashboard" | "charts" | "jobs" | "checkpoints" | "evaluate";
+type TabId =
+  | "dashboard"
+  | "charts"
+  | "jobs"
+  | "checkpoints"
+  | "evaluate"
+  | "export";
 
 const TAB_ITEMS: TabBarItem<TabId>[] = [
   { id: "dashboard", label: "Tableau de bord", icon: "layout-dashboard-icon" },
@@ -28,7 +37,12 @@ const TAB_ITEMS: TabBarItem<TabId>[] = [
   { id: "jobs", label: "Historique jobs", icon: "list-icon" },
   { id: "checkpoints", label: "Checkpoints", icon: "hard-drive-icon" },
   { id: "evaluate", label: "Evaluation", icon: "search-icon" },
+  { id: "export", label: "Export HF", icon: "download-icon" },
 ];
+
+const ALLOW_HF_IMPORT =
+  (import.meta.env as Record<string, string | undefined>).VITE_ENABLE_HF_IMPORT ===
+  "true";
 
 export function TrainingPage() {
   const {
@@ -48,6 +62,7 @@ export function TrainingPage() {
     valRatio,
     batchSize,
     seqLen,
+    stride,
     maxSteps,
     lr,
     warmupSteps,
@@ -57,6 +72,22 @@ export function TrainingPage() {
     evalPrompt,
     evalResult,
     isEvaluating,
+    evaluationMode,
+    evaluationCheckpointId,
+    evaluationEvalSteps,
+    evaluationBatchSize,
+    evaluationStride,
+    evaluationReport,
+    evaluationHistory,
+    evaluationPromptsText,
+    evaluationError,
+    setEvaluationMode,
+    setEvaluationCheckpointId,
+    setEvaluationEvalSteps,
+    setEvaluationBatchSize,
+    setEvaluationStride,
+    setEvaluationPromptsText,
+    clearEvaluationError,
     startTraining,
     cancelJob,
     resumeJob,
@@ -64,12 +95,32 @@ export function TrainingPage() {
     dismissJob,
     loadCheckpoints,
     evaluate,
+    evaluateQuantitative,
+    runPromptSuite,
     setFormField,
     clearError,
     refresh,
   } = useTrainingDashboard();
 
+  const {
+    exports: modelExports,
+    isLoading: isExportsLoading,
+    isExporting,
+    isImporting,
+    error: exportError,
+    lastExport,
+    lastImport,
+    loadExports,
+    exportCheckpoint,
+    importPretrainedWeights,
+    clearError: clearExportError,
+  } = useModelExport();
+
   const [activeTab, setActiveTab] = useState<TabId>("dashboard");
+  const [exportCheckpointId, setExportCheckpointId] = useState("");
+  const [exportOutputName, setExportOutputName] = useState("");
+  const [exportMaxTokens, setExportMaxTokens] = useState(256);
+  const [importModelName, setImportModelName] = useState("");
 
   const handleStartTraining = () => {
     void startTraining();
@@ -86,6 +137,16 @@ export function TrainingPage() {
   const handleEvaluate = () => {
     if (!activeJob) return;
     void evaluate(activeJob.id, evalPrompt);
+  };
+
+  const handleQuantitative = () => {
+    if (!activeJob) return;
+    void evaluateQuantitative(activeJob.id);
+  };
+
+  const handlePromptSuite = () => {
+    if (!activeJob) return;
+    void runPromptSuite(activeJob.id);
   };
 
   const handleFormChange = (
@@ -117,6 +178,9 @@ export function TrainingPage() {
       case "seqLen":
         setFormField("seqLen", Number(value));
         break;
+      case "stride":
+        setFormField("stride", Number(value));
+        break;
       case "maxSteps":
         setFormField("maxSteps", Number(value));
         break;
@@ -140,6 +204,36 @@ export function TrainingPage() {
   );
   const completedJobs = jobs.filter((job) => job.status === "completed");
   const failedJobs = jobs.filter((job) => job.status === "failed");
+
+  const activeJobCheckpoints = activeJob
+    ? checkpoints.filter(
+        (checkpoint) => checkpoint.metadata?.runId === activeJob.id,
+      )
+    : [];
+  const comparison = compareCheckpoints(activeJobCheckpoints);
+
+  const exportableCheckpoints =
+    activeJobCheckpoints.length > 0 ? activeJobCheckpoints : checkpoints;
+  const effectiveExportCheckpointId = exportableCheckpoints.some(
+    (checkpoint) => checkpoint.id === exportCheckpointId,
+  )
+    ? exportCheckpointId
+    : (exportableCheckpoints[0]?.id ?? "");
+
+  const handleExport = () => {
+    if (!effectiveExportCheckpointId) return;
+    void exportCheckpoint({
+      checkpointId: effectiveExportCheckpointId,
+      outputName: exportOutputName.trim() || undefined,
+      maxTokens: exportMaxTokens > 0 ? exportMaxTokens : undefined,
+    });
+  };
+
+  const handleImport = () => {
+    const trimmed = importModelName.trim();
+    if (!trimmed) return;
+    void importPretrainedWeights({ modelName: trimmed });
+  };
 
   return (
     <Box className="h-full overflow-auto">
@@ -212,6 +306,7 @@ export function TrainingPage() {
                   valRatio,
                   batchSize,
                   seqLen,
+                  stride,
                   maxSteps,
                   lr,
                   warmupSteps,
@@ -298,12 +393,60 @@ export function TrainingPage() {
         {activeTab === "evaluate" && (
           <TrainingEvaluationPanel
             hasActiveJob={Boolean(activeJob)}
+            mode={evaluationMode}
+            checkpoints={activeJobCheckpoints}
+            selectedCheckpointId={evaluationCheckpointId}
+            evalSteps={evaluationEvalSteps}
+            batchSize={evaluationBatchSize}
+            stride={evaluationStride}
+            report={evaluationReport}
+            history={evaluationHistory}
+            promptsText={evaluationPromptsText}
+            error={evaluationError}
+            comparison={comparison}
             prompt={evalPrompt}
             result={evalResult}
             isEvaluating={isEvaluating}
             onPromptChange={(value) => setFormField("evalPrompt", value)}
             onEvaluate={handleEvaluate}
             onSuggestionSelect={(value) => setFormField("evalPrompt", value)}
+            onModeChange={setEvaluationMode}
+            onCheckpointChange={setEvaluationCheckpointId}
+            onEvalStepsChange={setEvaluationEvalSteps}
+            onBatchSizeChange={setEvaluationBatchSize}
+            onStrideChange={setEvaluationStride}
+            onPromptsTextChange={setEvaluationPromptsText}
+            onRunQuantitative={handleQuantitative}
+            onRunPromptSuite={handlePromptSuite}
+            onDismissError={clearEvaluationError}
+          />
+        )}
+
+        {activeTab === "export" && (
+          <ModelExportPanel
+            checkpoints={exportableCheckpoints}
+            exports={modelExports}
+            selectedCheckpointId={effectiveExportCheckpointId}
+            outputName={exportOutputName}
+            maxTokens={exportMaxTokens}
+            isExporting={isExporting}
+            isLoading={isExportsLoading}
+            isImporting={isImporting}
+            error={exportError}
+            lastExport={lastExport}
+            lastImport={lastImport}
+            allowImport={ALLOW_HF_IMPORT}
+            importModelName={importModelName}
+            onCheckpointChange={setExportCheckpointId}
+            onOutputNameChange={setExportOutputName}
+            onMaxTokensChange={setExportMaxTokens}
+            onExport={handleExport}
+            onRefresh={() => {
+              void loadExports();
+            }}
+            onImportModelNameChange={setImportModelName}
+            onImport={handleImport}
+            onDismissError={clearExportError}
           />
         )}
       </Stack>

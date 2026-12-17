@@ -28,6 +28,7 @@ class TrainingConfig:
     batchSize: int = 32
     microBatchSize: int | None = None
     seqLen: int = 2048
+    stride: int | None = None
     numWorkers: int = 4
 
     optimizer: Literal["adamw", "adamw8bit", "lion"] = "adamw"
@@ -82,6 +83,7 @@ class TrainingConfig:
             "batchSize": self.batchSize,
             "microBatchSize": self.microBatchSize,
             "seqLen": self.seqLen,
+            "stride": self.stride,
             "numWorkers": self.numWorkers,
             "optimizer": self.optimizer,
             "lr": self.lr,
@@ -225,6 +227,7 @@ class TrainingStartRequest(BaseModel):
     batchSize: int = Field(default=8, ge=1, le=4096)
     microBatchSize: int | None = Field(default=None, ge=1, le=4096)
     seqLen: int = Field(default=512, ge=8, le=8192)
+    stride: int | None = Field(default=None, ge=1, le=8192)
     numWorkers: int = Field(default=0, ge=0, le=32)
 
     optimizer: Literal["adamw", "adamw8bit", "lion"] = "adamw"
@@ -295,6 +298,11 @@ class TrainingStartRequest(BaseModel):
                 "seqLen depasse la fenetre de contexte du modele",
                 details={"seqLen": self.seqLen, "maxSeqLen": modelConfig.maxSeqLen},
             )
+        if self.stride is not None and self.stride > self.seqLen:
+            raise ValidationError(
+                "stride doit etre inferieur ou egal a seqLen",
+                details={"stride": self.stride, "seqLen": self.seqLen},
+            )
         trainShards: list[Path] = []
         valShards: list[Path] = []
         sftDatasetPath: Path | None = None
@@ -323,6 +331,7 @@ class TrainingStartRequest(BaseModel):
             batchSize=self.batchSize,
             microBatchSize=self.microBatchSize,
             seqLen=self.seqLen,
+            stride=self.stride,
             numWorkers=self.numWorkers,
             optimizer=self.optimizer,
             lr=self.lr,

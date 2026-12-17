@@ -1,6 +1,8 @@
 # apps/modules/model/__init__.py
 """Model Module - Transformer architecture, training, and inference."""
 
+from .controllers.evaluationController import EvaluationContainer, evaluationBlueprint
+from .controllers.exportController import ExportContainer, exportBlueprint
 from .controllers.inferenceController import InferenceContainer, inferenceBlueprint
 from .controllers.sftController import SftContainer, sftBlueprint
 from .controllers.trainingController import TrainingContainer, trainingBlueprint
@@ -21,7 +23,9 @@ from .models.modelModel import (
 from .pipelines.trainingPipeline import CancellationToken, Lion, TrainingLoop
 from .repositories.checkpointRepository import CheckpointRepository
 from .repositories.modelRepository import ModelRepository
+from .services.evaluationService import EvaluationService
 from .services.inferenceService import GenerationOutput, InferenceService
+from .services.modelExportService import ModelExportService
 from .services.trainingService import TrainingService
 from .tools.shardedDataset import ShardedTokenDataset
 
@@ -30,6 +34,9 @@ __all__ = [
     "CancellationToken",
     "Checkpoint",
     "CheckpointRepository",
+    "EvaluationContainer",
+    "EvaluationService",
+    "ExportContainer",
     "GenerateRequest",
     "GenerationOptions",
     "GenerationOutput",
@@ -37,6 +44,7 @@ __all__ = [
     "InferenceService",
     "Lion",
     "ModelConfig",
+    "ModelExportService",
     "ModelRepository",
     "ModelRunner",
     "Sampler",
@@ -51,6 +59,8 @@ __all__ = [
     "TrainingStartRequest",
     "TransformerBlock",
     "TransformerLM",
+    "evaluationBlueprint",
+    "exportBlueprint",
     "inferenceBlueprint",
     "sftBlueprint",
     "trainingBlueprint",
