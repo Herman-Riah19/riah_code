@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -134,6 +135,21 @@ class TestCheckpointQueries:
 
         assert repository.count() == 2
         assert repository.count(modelName="alpha") == 1
+
+    def test_find_latest_by_run_ignores_other_runs(self, tmp_path: Path) -> None:
+        repository = CheckpointRepository(tmp_path)
+        first = _checkpoint(tmp_path, "run-a:best", 10)
+        second = _checkpoint(tmp_path, "run-b:best", 50)
+        first = replace(first, metadata={"runId": "run-a"})
+        second = replace(second, metadata={"runId": "run-b"})
+        repository.save(first)
+        repository.save(second)
+
+        latest = repository.findLatestByRun("run-a")
+
+        assert latest is not None
+        assert latest.id == "run-a:best"
+        assert repository.findLatestByRun("missing") is None
 
 
 class TestTrainingHistory:

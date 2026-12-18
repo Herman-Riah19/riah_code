@@ -41,6 +41,8 @@ function presetToConfig(preset: string): { batchSize: number; seqLen: number; ma
   switch (preset) {
     case 'tiny':
       return { batchSize: 16, seqLen: 128, maxSteps: 10_000, dtype: 'fp32' }
+    case 'mini':
+      return { batchSize: 8, seqLen: 512, maxSteps: 20_000, dtype: 'bf16' }
     case '125M':
       return { batchSize: 8, seqLen: 512, maxSteps: 100_000, dtype: 'bf16' }
     case '350M':

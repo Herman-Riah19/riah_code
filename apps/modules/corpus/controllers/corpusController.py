@@ -12,8 +12,10 @@ from ...shared.config import settings
 from ...shared.decorators.auth import requireAuth
 from ...shared.decorators.validation import validateInput
 from ...shared.kernel.exceptions import ResourceNotFoundError
-from ...shared.kernel.job import JobRepository
 from ...shared.kernel.workerPool import WorkerPool
+from ...shared.models.jobModel import JobType
+from ...shared.repositories.jobRepository import JobRepository
+from ...shared.services.jobService import JobService
 from ..models.corpusModel import (
     BibleScraperConfig,
     PipelineConfig,
@@ -85,7 +87,9 @@ class CorpusContainer:
     @classmethod
     def getJobRepository(cls) -> JobRepository:
         if cls._jobRepository is None:
-            cls._jobRepository = JobRepository()
+            repository = JobRepository(settings.dataDir / "jobs.sqlite")
+            JobService(repository).recoverInterruptedJobs()
+            cls._jobRepository = repository
         return cls._jobRepository
 
     @classmethod
@@ -195,7 +199,7 @@ def startPipeline(validated: PipelineStartRequest, user: Any) -> Any:
 def getPipelineStatus(user: Any, jobId: str) -> Any:
     """Return the current state of one pipeline job."""
     job = CorpusContainer.getJobRepository().findById(jobId)
-    if job is None or job.userId != user.id:
+    if job is None or job.userId != user.id or job.jobType is not JobType.DATA_PIPELINE:
         raise ResourceNotFoundError("Job introuvable", details={"jobId": jobId})
     return jsonify(job.toDict())
 

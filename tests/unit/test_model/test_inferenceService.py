@@ -293,11 +293,11 @@ class TestGeneration:
             tinyGenerationOptions(maxTokens=2),
         )
 
-        # The prompt keeps its last `maxSeqLen` tokens, so generation stops
-        # as soon as the KV cache reaches the context window.
+        # The prompt keeps its tail while reserving room for generation, so the
+        # full context window (prompt + generated tokens) is used.
         maxSeqLen = tinyModelConfig().maxSeqLen
-        assert output.generatedTokens >= 1
-        assert len(output.text) == maxSeqLen + output.generatedTokens
+        assert output.generatedTokens == 2
+        assert len(output.text) == maxSeqLen
 
     def test_stream_generate_yields_deltas(self, fixture: InferenceFixture) -> None:
         deltas = list(
@@ -323,6 +323,25 @@ class TestGeneration:
         )
 
         assert deltas == ["a"]
+
+    def test_decode_delta_waits_for_complete_utf8_character(self) -> None:
+        class ByteTokenizer:
+            def decode(self, tokenIds: list[int], skipSpecialTokens: bool = True) -> str:
+                del skipSpecialTokens
+                if tokenIds == [1]:
+                    return "\ufffd"
+                if tokenIds == [1, 2]:
+                    return "é"
+                return ""
+
+        tokenizer = ByteTokenizer()
+        delta, emitted = InferenceService._decodeDelta(tokenizer, [1], "")  # type: ignore[arg-type]
+        assert delta == ""
+        assert emitted == ""
+
+        delta, emitted = InferenceService._decodeDelta(tokenizer, [1, 2], emitted)  # type: ignore[arg-type]
+        assert delta == "é"
+        assert emitted == "é"
 
 
 class TestModelCards:

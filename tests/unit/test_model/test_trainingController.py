@@ -11,7 +11,7 @@ import pytest
 from tinyShards import writeTinyShard
 
 from apps.modules.model.controllers.trainingController import trainingBlueprint
-from apps.modules.shared.kernel.job import JobStatus
+from apps.modules.shared.kernel.job import Job, JobStatus, JobType
 from controllerTestFixtures import AUTH_HEADERS, TrainingContext, errorCode
 
 
@@ -385,6 +385,28 @@ class TestTrainingControllerResume:
         )
 
         assert response.status_code == 404
+
+    def test_resume_failed_job_without_checkpoint_does_not_reuse_another_run(
+        self, training: TrainingContext
+    ) -> None:
+        first = training.start().get_json()
+        assert training.checkpointRepo.findLatest() is not None
+        failed = Job.create(
+            jobType=JobType.TRAINING,
+            config=dict(first["config"]),
+            userId="dev-user",
+        )
+        failed.status = JobStatus.FAILED
+        training.jobRepo.save(failed)
+
+        response = training.client.post(
+            f"/api/training/jobs/{failed.id}/resume",
+            headers=AUTH_HEADERS,
+            json={},
+        )
+
+        assert response.status_code == 404
+        assert errorCode(response) == "CHECKPOINT_NOT_FOUND"
 
 
 class TestTrainingControllerCheckpoints:

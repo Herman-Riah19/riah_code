@@ -155,10 +155,8 @@ class CorpusRepository:
         yield from reservoir
 
     def saveShardInfo(self, shards: list[ShardInfo]) -> None:
-        """Upsert shard metadata into the SQLite index."""
-        if not shards:
-            return
-        paramsList = [
+        """Replace the training shard index with the latest encoded snapshot."""
+        rows = [
             (
                 shard.shardId,
                 str(shard.filePath),
@@ -170,21 +168,24 @@ class CorpusRepository:
             )
             for shard in shards
         ]
-        self._db.executemany(
-            """
-            INSERT INTO shards
-                (shardId, filePath, indexPath, documentCount, tokenCount, languages, split)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(shardId) DO UPDATE SET
-                filePath = excluded.filePath,
-                indexPath = excluded.indexPath,
-                documentCount = excluded.documentCount,
-                tokenCount = excluded.tokenCount,
-                languages = excluded.languages,
-                split = excluded.split
-            """,
-            paramsList,
-        )
+        with self._db.transaction() as conn:
+            conn.execute("DELETE FROM shards WHERE split = ?", (DEFAULT_SPLIT,))
+            if rows:
+                conn.executemany(
+                    """
+                    INSERT INTO shards
+                        (shardId, filePath, indexPath, documentCount, tokenCount, languages, split)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(shardId) DO UPDATE SET
+                        filePath = excluded.filePath,
+                        indexPath = excluded.indexPath,
+                        documentCount = excluded.documentCount,
+                        tokenCount = excluded.tokenCount,
+                        languages = excluded.languages,
+                        split = excluded.split
+                    """,
+                    rows,
+                )
 
     def getShardsForTraining(self, split: str = DEFAULT_SPLIT) -> list[ShardInfo]:
         """Return shards belonging to a dataset split, ordered by shard id."""

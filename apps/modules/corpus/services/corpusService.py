@@ -10,8 +10,10 @@ from pathlib import Path
 from typing import Any
 
 from ...shared.kernel.exceptions import ResourceNotFoundError, ValidationError
-from ...shared.kernel.job import Job, JobRepository, JobStatus, JobType
 from ...shared.kernel.workerPool import WorkerPool
+from ...shared.models.jobModel import Job, JobStatus, JobType
+from ...shared.repositories.jobRepository import JobRepository
+from ...shared.services.jobService import JobService
 from ..models.corpusModel import (
     CorpusStats,
     PipelineConfig,
@@ -37,7 +39,7 @@ class CorpusService:
     ) -> None:
         self._orchestrator = orchestrator
         self._corpusRepo = corpusRepo
-        self._jobRepo = jobRepo
+        self._jobService = JobService(jobRepo)
         self._workerPool = workerPool
         self._orchestratorFactory = orchestratorFactory
         self._corpusDir = corpusDir
@@ -46,23 +48,22 @@ class CorpusService:
     def startPipeline(self, config: PipelineConfig, userId: str) -> str:
         """Create a pending job, queue it and return its identifier."""
         config = self._normalizePaths(config)
-        job = Job.create(
+        job = self._jobService.createJob(
             jobType=JobType.DATA_PIPELINE,
             config=self._serializeConfig(config),
             userId=userId,
         )
-        self._jobRepo.save(job)
         self._workerPool.submit(self._runPipeline, job.id)
         return job.id
 
     def resumePipeline(self, jobId: str) -> Job:
         """Requeue an existing job from its last checkpoint."""
-        job = self._jobRepo.findById(jobId)
-        if job is None:
+        job = self._jobService.findById(jobId)
+        if job is None or job.jobType is not JobType.DATA_PIPELINE:
             raise ResourceNotFoundError("Job introuvable", details={"jobId": jobId})
         job.status = JobStatus.PENDING
         job.error = None
-        self._jobRepo.save(job)
+        self._jobService.save(job)
         self._workerPool.submit(self._runPipeline, job.id)
         return job
 
@@ -71,13 +72,13 @@ class CorpusService:
         return self._corpusRepo.getGlobalStats()
 
     def _runPipeline(self, jobId: str) -> None:
-        job = self._jobRepo.findById(jobId)
+        job = self._jobService.findById(jobId)
         if job is None:
             return
 
         job.status = JobStatus.RUNNING
         job.startedAt = datetime.now(UTC)
-        self._jobRepo.save(job)
+        self._jobService.save(job)
         try:
             config = self._normalizePaths(self._configFromJob(job))
             orchestrator = (
@@ -93,7 +94,7 @@ class CorpusService:
             job.error = str(error)
         finally:
             job.finishedAt = datetime.now(UTC)
-            self._jobRepo.save(job)
+            self._jobService.save(job)
 
     @staticmethod
     def _serializeConfig(config: PipelineConfig) -> dict[str, Any]:

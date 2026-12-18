@@ -12,6 +12,17 @@ export function formatNumber(value: number): string {
   return NUMBER_FORMATTER.format(value)
 }
 
+/** Formatage compact pour les grands nombres (1.2k, 3.4M, 5.6B). */
+export function formatCompactNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return 'N/A'
+  const abs = Math.abs(value)
+  const sign = value < 0 ? '-' : ''
+  if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(1)}B`
+  if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(1)}M`
+  if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(1)}k`
+  return NUMBER_FORMATTER.format(value)
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return `0 ${BYTE_UNITS[0]}`
   const exponent = Math.min(
@@ -29,9 +40,51 @@ export function formatDate(value: string): string {
   return DATE_FORMATTER.format(date)
 }
 
+/** Duree lisible a partir d'un nombre de secondes (s, min, h, j). */
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
+    return 'N/A'
+  }
+  if (seconds < 60) return `${seconds.toFixed(0)}s`
+  if (seconds < 3600) return `${(seconds / 60).toFixed(1)}min`
+  if (seconds < 86400) return `${(seconds / 3600).toFixed(1)}h`
+  return `${(seconds / 86400).toFixed(1)}j`
+}
+
+/** Perplexite explicite ou derivee de la loss via exp(loss). */
+export function formatPerplexity(
+  perplexity: number | null | undefined,
+  loss: number | null | undefined,
+): string {
+  if (perplexity !== null && perplexity !== undefined && Number.isFinite(perplexity)) {
+    return perplexity.toFixed(2)
+  }
+  if (loss !== null && loss !== undefined && Number.isFinite(loss)) {
+    return Math.exp(loss).toFixed(2)
+  }
+  return 'N/A'
+}
+
 export function formatTokensPerStep(batchSize: number, seqLen: number): string {
   const tokens = batchSize * seqLen
-  return tokens >= 1e6 ? `${(tokens / 1e6).toFixed(1)}M` : tokens >= 1e3 ? `${(tokens / 1e3).toFixed(0)}k` : String(tokens)
+  return tokens >= 1e6
+    ? `${(tokens / 1e6).toFixed(1)}M`
+    : tokens >= 1e3
+      ? `${(tokens / 1e3).toFixed(0)}k`
+      : String(tokens)
+}
+
+/**
+ * Tokens effectifs par step en tenant compte de l'accumulation de gradient.
+ * Retourne `N/A` si les dimensions sont absentes (config archivee).
+ */
+export function formatEffectiveTokensPerStep(
+  batchSize?: number | null,
+  seqLen?: number | null,
+  gradientAccumulationSteps?: number | null,
+): string {
+  if (!batchSize || !seqLen) return 'N/A'
+  return formatCompactNumber(batchSize * seqLen * (gradientAccumulationSteps ?? 1))
 }
 
 export function formatTotalTokens(batchSize: number, seqLen: number, maxSteps: number): string {

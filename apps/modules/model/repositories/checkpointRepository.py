@@ -142,6 +142,16 @@ class CheckpointRepository:
             )
         return self._rowToCheckpoint(row) if row is not None else None
 
+    def findLatestByRun(self, runId: str) -> Checkpoint | None:
+        """Return the most advanced checkpoint produced by one training run."""
+        row = self._db.fetchOne(
+            "SELECT * FROM checkpoints "
+            "WHERE json_extract(metadata, '$.runId') = ? "
+            "ORDER BY step DESC, createdAt DESC LIMIT 1",
+            (runId,),
+        )
+        return self._rowToCheckpoint(row) if row is not None else None
+
     def findBest(self, modelName: str | None = None) -> Checkpoint | None:
         """Return the checkpoint flagged as best (lowest validation loss)."""
         if modelName is None:
@@ -229,14 +239,41 @@ class CheckpointRepository:
         keepLastN: int = 3,
         modelName: str | None = None,
         protectBest: bool = True,
+        runId: str | None = None,
     ) -> int:
         """Delete the oldest checkpoints beyond `keepLastN` and return the count.
 
         The checkpoint flagged as best is never pruned unless `protectBest` is
-        disabled, so inference always keeps a usable model.
+        disabled, so inference always keeps a usable model. When `runId` is
+        given, only checkpoints of that run are considered.
         """
         if keepLastN < 0:
             raise ValueError("keepLastN must be >= 0")
+        if runId is not None:
+            rows = self._db.fetchAll(
+                "SELECT * FROM checkpoints "
+                "WHERE json_extract(metadata, '$.runId') = ? "
+                "ORDER BY step DESC, createdAt DESC",
+                (runId,),
+            )
+            runCheckpoints = [self._rowToCheckpoint(row) for row in rows]
+            keepIds = [checkpoint.id for checkpoint in runCheckpoints[:keepLastN]]
+            if protectBest:
+                best = next(
+                    (checkpoint for checkpoint in runCheckpoints if checkpoint.isBest),
+                    None,
+                )
+                if best is not None:
+                    keepIds.append(best.id)
+            keep = set(keepIds)
+            removed = 0
+            for checkpoint in runCheckpoints:
+                if checkpoint.id in keep:
+                    continue
+                self.delete(checkpoint.id)
+                removed += 1
+            return removed
+
         keepIds = [
             checkpoint.id for checkpoint in self.listAll(limit=keepLastN, modelName=modelName)
         ]

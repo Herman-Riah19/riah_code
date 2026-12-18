@@ -38,7 +38,8 @@ export interface TrainingJob {
   id: string
   jobType: string
   status: JobStatus
-  config: TrainingJobConfig
+  /** Config absente ou partielle sur les jobs archives. */
+  config?: TrainingJobConfig
   userId: string | null
   createdAt: string
   startedAt: string | null
@@ -49,11 +50,11 @@ export interface TrainingJob {
   result: TrainingJobResult | null
 }
 
-/** Configuration stored in the job. */
+/** Configuration stored in the job (partial for archived jobs). */
 export interface TrainingJobConfig {
-  trainingConfig: TrainingConfig
-  modelName: string
-  runId: string
+  trainingConfig?: TrainingConfig
+  modelName?: string
+  runId?: string
   resumeFrom?: string
 }
 

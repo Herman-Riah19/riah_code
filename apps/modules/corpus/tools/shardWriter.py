@@ -72,7 +72,19 @@ class ShardWriter:
             shards.append(self._flushShard(shardId, buffer, outputDir))
             buffer.reset()
 
+        self._removeStaleShardFiles(outputDir, {shard.filePath for shard in shards})
+
         return shards
+
+    @staticmethod
+    def _removeStaleShardFiles(outputDir: Path, keepPaths: set[Path]) -> None:
+        """Delete shard files left over from a previous corpus encoding."""
+        keepResolved = {path.resolve() for path in keepPaths}
+        for existing in outputDir.glob(f"shard_*{SHARD_FILE_SUFFIX}"):
+            if existing.resolve() in keepResolved:
+                continue
+            existing.unlink(missing_ok=True)
+            existing.with_suffix(INDEX_FILE_SUFFIX).unlink(missing_ok=True)
 
     def _flushShard(
         self,

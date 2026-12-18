@@ -18,7 +18,9 @@ import { Flex } from '@/components/atoms/Flex'
 import { Badge } from '@/components/atoms/Badge'
 import { Divider } from '@/components/atoms/Divider'
 import { Stack } from '@/components/atoms/Stack'
+import { ProgressBar } from '@/components/atoms/ProgressBar'
 import { ContentCard } from '@/components/molecules/ContentCard'
+import { EmptyState } from '@/components/molecules/EmptyState'
 import { formatNumber } from '@/utils/format'
 import type { TrainingHistoryEntry, TrainingProgress } from '@/types/training'
 
@@ -32,6 +34,10 @@ export interface TrainingChartsProps {
   history: TrainingHistoryEntry[]
   currentProgress: TrainingProgress | null
   maxSteps: number
+  /** Affiche l'etat du flux SSE dans l'en-tete. */
+  isStreaming?: boolean
+  /** Rend le contenu sans carte parente (pour composition dans un autre panneau). */
+  embedded?: boolean
   className?: string
 }
 
@@ -54,6 +60,8 @@ export function TrainingCharts({
   history,
   currentProgress,
   maxSteps,
+  isStreaming,
+  embedded = false,
   className,
 }: TrainingChartsProps) {
   const lossSeries = toSeries(history, 'train/loss', LOSS_COLOR)
@@ -73,8 +81,8 @@ export function TrainingCharts({
 
   const progressPercent = maxSteps > 0 ? Math.min(100, (currentStep / maxSteps) * 100) : 0
 
-  return (
-    <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
+  const content = (
+    <>
       <Flex align="start" justify="between" gap="md" className="mb-6">
         <Stack spacing="xs">
           <Heading level={2} size="lg" weight="semibold">
@@ -84,22 +92,36 @@ export function TrainingCharts({
             Historique complet + position actuelle (step {formatNumber(currentStep)} / {formatNumber(maxSteps)})
           </Text>
         </Stack>
-        <Box className="flex items-center gap-2">
+        <Flex align="center" gap="sm" wrap>
+          {isStreaming !== undefined && (
+            <Badge variant={isStreaming ? 'success' : 'muted'} size="sm" dot>
+              {isStreaming ? 'Flux direct actif' : 'Polling seulement'}
+            </Badge>
+          )}
           <Badge variant="accent" size="sm" dot>
             {progressPercent.toFixed(1)}%
           </Badge>
           <Text size="sm" color="muted" className="font-mono">
             {formatNumber(currentStep)} / {formatNumber(maxSteps)}
           </Text>
-        </Box>
+        </Flex>
       </Flex>
+
+      <ProgressBar
+        value={currentStep}
+        max={maxSteps}
+        size="sm"
+        label="Progression de l'entrainement"
+        className="mb-4"
+      />
 
       <Divider className="mb-6" />
 
       <Stack spacing="lg">
-        {/* Loss Chart */}
-        {(hasLossData || hasValLossData) && (
-          <Box>
+        <Box className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Loss Chart */}
+          {(hasLossData || hasValLossData) && (
+          <Box className="min-w-0">
             <Flex align="center" justify="between" gap="md" className="mb-3">
               <Heading level={3} size="md" weight="semibold">
                 Loss (entrainement & validation)
@@ -115,7 +137,7 @@ export function TrainingCharts({
                 </Text>
               </Flex>
             </Flex>
-            <Box className="relative h-[300px] w-full">
+            <Box className="relative h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
                   data={lossSeries.data}
@@ -191,7 +213,7 @@ export function TrainingCharts({
 
         {/* Learning Rate Chart */}
         {hasLrData && (
-          <Box>
+          <Box className="min-w-0">
             <Flex align="center" justify="between" gap="md" className="mb-3">
               <Heading level={3} size="md" weight="semibold">
                 Learning Rate Schedule
@@ -200,7 +222,7 @@ export function TrainingCharts({
                 LR actuel: {currentLr !== null ? currentLr.toExponential(2) : 'N/A'}
               </Text>
             </Flex>
-            <Box className="relative h-[200px] w-full">
+            <Box className="relative h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
                   data={lrSeries.data}
@@ -252,7 +274,7 @@ export function TrainingCharts({
 
         {/* Perplexity Chart (derived from loss) */}
         {(hasLossData || hasValLossData) && (
-          <Box>
+          <Box className="min-w-0">
             <Flex align="center" justify="between" gap="md" className="mb-3">
               <Heading level={3} size="md" weight="semibold">
                 Perplexite (exp(Loss))
@@ -264,7 +286,7 @@ export function TrainingCharts({
                 </Text>
               </Flex>
             </Flex>
-            <Box className="relative h-[200px] w-full">
+            <Box className="relative h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
                   data={lossSeries.data.map((d) => ({ step: d.step, value: Math.exp(d.value) }))}
@@ -330,7 +352,7 @@ export function TrainingCharts({
 
         {/* Throughput chart (real tokens/second logged by the training loop) */}
         {hasThroughputData && (
-          <Box>
+          <Box className="min-w-0">
             <Flex align="center" justify="between" gap="md" className="mb-3">
               <Heading level={3} size="md" weight="semibold">
                 Debit (tokens par seconde)
@@ -344,7 +366,7 @@ export function TrainingCharts({
                 </Text>
               </Flex>
             </Flex>
-            <Box className="relative h-[200px] w-full">
+            <Box className="relative h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
                   data={throughputSeries.data}
@@ -395,23 +417,25 @@ export function TrainingCharts({
           </Box>
         )}
 
+        </Box>
+
         {/* Empty state */}
         {!hasLossData && !hasValLossData && !hasLrData && !hasThroughputData && (
-          <Box className="py-12 text-center">
-            <Stack spacing="sm" align="center">
-              <Text size="lg" color="muted" weight="medium">
-                Aucune metrique disponible
-              </Text>
-              <Text size="sm" color="muted">
-                Les graphiques apparaitront apres les premieres iterations d'entrainement.
-              </Text>
-              <Text size="xs" color="muted" className="font-mono">
-                Intervalle de log: {currentProgress ? 'config.logInterval steps' : 'N/A'}
-              </Text>
-            </Stack>
-          </Box>
+          <EmptyState
+            icon="bar-chart-icon"
+            title="Aucune metrique disponible"
+            description="Les graphiques apparaitront apres les premieres iterations d'entrainement."
+          />
         )}
       </Stack>
-    </ContentCard>
+    </>
   )
+
+  const rootClassName = ['p-6', className].filter(Boolean).join(' ')
+
+  if (embedded) {
+    return <Box className={rootClassName}>{content}</Box>
+  }
+
+  return <ContentCard className={rootClassName}>{content}</ContentCard>
 }

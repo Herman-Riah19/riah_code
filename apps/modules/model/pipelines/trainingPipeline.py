@@ -319,6 +319,7 @@ class TrainingLoop:
             self._checkpointRepo.pruneOld(
                 keepLastN=self._config.keepLastNCheckpoints,
                 modelName=self._config.modelName,
+                runId=self._runId,
             )
         return path
 

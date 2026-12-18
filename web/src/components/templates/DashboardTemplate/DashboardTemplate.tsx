@@ -61,9 +61,6 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
           className="sticky top-0 z-20 flex items-center justify-between px-8 py-6 border-b border-border bg-background/80 backdrop-blur"
         >
           <Stack spacing="xs" className="flex-1 min-w-0">
-            <Text size="xs" weight="semibold" color="accent" className="uppercase tracking-wider">
-              Riah Code
-            </Text>
             <Heading level={1} size="2xl" weight="bold" color="default">
               {activeItem.charAt(0).toUpperCase() + activeItem.slice(1)}
             </Heading>
@@ -84,7 +81,7 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
             </Box>
           </Box>
         </Box>
-        <Box className="p-8">{children}</Box>
+        <Box className="p-2">{children}</Box>
       </Box>
     </Box>
   )

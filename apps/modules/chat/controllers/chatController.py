@@ -61,11 +61,12 @@ class ChatContainer:
 
 
 def _messagesToPrompt(messages: list[dict[str, object]]) -> str:
+    """Build the same EOS-separated transcript as the chat session service."""
     parts = [
-        f"<|{str(message.get('role', 'user'))}|>\n{str(message.get('content', ''))}"
+        f"{str(message.get('role', 'user'))}: {str(message.get('content', ''))}<|endoftext|>"
         for message in messages
     ]
-    parts.append("<|assistant|>\n")
+    parts.append("assistant:")
     return "\n".join(parts)
 
 

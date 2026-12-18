@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -37,7 +38,7 @@ from apps.modules.shared.kernel.exceptions import (
     ResourceNotFoundError,
     ValidationError,
 )
-from apps.modules.shared.kernel.job import JobRepository, JobStatus
+from apps.modules.shared.kernel.job import Job, JobRepository, JobStatus, JobType
 from apps.modules.tokenizer.repositories.tokenizerRepository import TokenizerRepository
 
 
@@ -239,6 +240,60 @@ class TestTrainingResume:
 
         with pytest.raises(ValidationError, match="Configuration"):
             fixture.service.resumeTraining("manual", None, "user-1")
+
+    def test_resume_uses_checkpoint_architecture_when_config_differs(
+        self, fixture: TrainingFixture
+    ) -> None:
+        fixture.service.startTraining(fixture.config, "user-1")
+        latest = fixture.checkpointRepo.findLatest()
+        assert latest is not None
+        mismatchedConfig = replace(
+            fixture.config,
+            modelConfig=replace(fixture.config.modelConfig, vocabSize=128),
+            maxSteps=3,
+        )
+
+        job = fixture.service.resumeTraining(latest.id, mismatchedConfig, "user-1")
+
+        assert job.status is JobStatus.COMPLETED
+        assert job.result is not None
+        assert job.result["steps"] == 3
+        stored = TrainingConfig.fromDict(job.config["trainingConfig"])
+        assert stored.modelConfig.vocabSize == latest.modelConfig.vocabSize
+
+    def test_resume_prefers_the_source_job_own_checkpoint(self, fixture: TrainingFixture) -> None:
+        firstJob = fixture.service.startTraining(fixture.config, "user-1")
+        secondJob = fixture.service.startTraining(
+            replace(fixture.config, maxSteps=4),
+            "user-1",
+        )
+        assert firstJob.result is not None
+        assert secondJob.result is not None
+
+        job = fixture.service.resumeTraining(
+            None,
+            replace(fixture.config, maxSteps=3),
+            "user-1",
+            sourceJobId=firstJob.id,
+        )
+
+        assert job.status is JobStatus.COMPLETED
+        assert job.resumeFrom is not None
+        checkpoint = fixture.checkpointRepo.requireById(job.resumeFrom)
+        assert checkpoint.metadata.get("runId") == firstJob.id
+
+    def test_resume_source_job_without_checkpoint_does_not_pick_another_run(
+        self, fixture: TrainingFixture
+    ) -> None:
+        fixture.service.startTraining(fixture.config, "user-1")
+
+        with pytest.raises(CheckpointNotFoundError, match="pour ce job"):
+            fixture.service.resumeTraining(
+                None,
+                fixture.config,
+                "user-1",
+                sourceJobId="failed-job-without-checkpoint",
+            )
 
     def test_resume_uses_checkpoint_config_when_omitted(self, fixture: TrainingFixture) -> None:
         firstJob = fixture.service.startTraining(fixture.config, "user-1")
@@ -494,3 +549,112 @@ class TestTrainingFailureModes:
 
         assert job.result is not None
         assert job.result["steps"] == 4
+
+
+def _writeHistory(runDir: Path, entries: list[dict[str, Any]]) -> None:
+    """Write a training_log.jsonl file for a historical run."""
+    runDir.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps(entry, ensure_ascii=False) for entry in entries]
+    (runDir / "training_log.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+class TestHistoricalBackfill:
+    """Runs recorded on disk before the persistent registry are restored."""
+
+    def test_backfills_run_with_checkpoint_and_log(self, fixture: TrainingFixture) -> None:
+        runId = "historical-run"
+        runDir = fixture.tmpPath / "runs" / runId
+        _writeHistory(
+            runDir,
+            [
+                {"step": 1, "epoch": 0, "learningRate": 3e-4, "tokensSeen": 16, "train/loss": 5.2},
+                {"step": 2, "epoch": 0, "learningRate": 3e-4, "tokensSeen": 32, "train/loss": 4.1},
+                {
+                    "step": 2,
+                    "epoch": 0,
+                    "learningRate": 3e-4,
+                    "tokensSeen": 32,
+                    "val/valLoss": 4.5,
+                },
+            ],
+        )
+        trainingConfig = replace(fixture.config, modelName="legacy-model", checkpointDir=runDir)
+        fixture.checkpointRepo.save(
+            Checkpoint(
+                id=f"{runId}:best",
+                path=runDir / "checkpoint_best.pt",
+                step=2,
+                epoch=0,
+                loss=4.1,
+                valLoss=4.5,
+                modelConfig=trainingConfig.modelConfig,
+                trainingConfig=trainingConfig,
+                createdAt=datetime(2026, 2, 1, tzinfo=UTC),
+                isBest=True,
+                modelName="legacy-model",
+                metadata={"tag": "best", "runId": runId},
+            )
+        )
+
+        restored = fixture.service.backfillHistoricalJobs(userId="user-1")
+
+        assert restored == 1
+        job = fixture.service.getJob(runId, "user-1")
+        assert job.jobType is JobType.TRAINING
+        assert job.status is JobStatus.COMPLETED
+        assert job.config["modelName"] == "legacy-model"
+        assert job.config["trainingConfig"]["maxSteps"] == fixture.config.maxSteps
+        assert job.progress["step"] == 2
+        assert job.progress["loss"] == 4.1
+        assert job.progress["bestValLoss"] == 4.5
+        assert job.result is not None
+        assert job.result["steps"] == 2
+        assert job.result["finalCheckpoint"] == str(runDir / "checkpoint_best.pt")
+        assert [job.id for job in fixture.service.listJobs("user-1")] == [runId]
+        assert len(fixture.service.getTrainingHistory(runId, "user-1")) == 3
+        # A second backfill is a no-op.
+        assert fixture.service.backfillHistoricalJobs(userId="user-1") == 0
+
+    def test_backfills_log_only_run(self, fixture: TrainingFixture) -> None:
+        runId = "log-only-run"
+        runDir = fixture.tmpPath / "runs" / runId
+        _writeHistory(
+            runDir,
+            [{"step": 10, "epoch": 0, "learningRate": 1e-4, "tokensSeen": 100, "train/loss": 6.0}],
+        )
+
+        assert fixture.service.backfillHistoricalJobs(userId="user-1") == 1
+
+        job = fixture.service.getJob(runId, "user-1")
+        assert job.config["trainingConfig"]["checkpointDir"] == str(runDir)
+        assert job.progress["step"] == 10
+        assert job.progress["maxSteps"] == 10
+        assert job.progress["progress"] == 1.0
+        assert len(fixture.service.getTrainingHistory(runId, "user-1")) == 1
+
+    def test_skips_runs_already_known(self, fixture: TrainingFixture) -> None:
+        existing = fixture.service.startTraining(fixture.config, "user-1")
+        runDir = fixture.tmpPath / "runs" / existing.id
+        _writeHistory(runDir, [{"step": 2, "epoch": 0, "learningRate": 1e-4, "train/loss": 3.0}])
+
+        assert fixture.service.backfillHistoricalJobs(userId="user-1") == 0
+        assert fixture.jobRepo.findById(existing.id).status is JobStatus.COMPLETED
+
+    def test_history_falls_back_to_the_default_run_directory(
+        self,
+        fixture: TrainingFixture,
+    ) -> None:
+        job = Job.create(
+            jobType=JobType.TRAINING,
+            config={"trainingConfig": {"checkpointDir": str(fixture.tmpPath / "stale")}},
+            userId="user-1",
+        )
+        fixture.jobRepo.save(job)
+        _writeHistory(
+            fixture.tmpPath / "runs" / job.id,
+            [{"step": 1, "epoch": 0, "learningRate": 1e-4, "train/loss": 2.0}],
+        )
+
+        history = fixture.service.getTrainingHistory(job.id, "user-1")
+
+        assert [entry["step"] for entry in history] == [1]

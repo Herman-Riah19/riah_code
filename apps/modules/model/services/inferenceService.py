@@ -148,7 +148,12 @@ class InferenceService:
         """Generate a completion and decode prompt + completion."""
         with self._gpuCoordinator.inference():
             tokenizer, runner, checkpoint = self._prepare(prompt, checkpointId)
-            promptIds = self._encodePrompt(tokenizer, prompt, runner.config.maxSeqLen)
+            promptIds = self._encodePrompt(
+                tokenizer,
+                prompt,
+                runner.config.maxSeqLen,
+                options.maxTokens,
+            )
             inputIds = torch.tensor([promptIds], dtype=torch.long)
             outputIds = runner.generate(inputIds, options)[0].tolist()
             generatedIds = outputIds[len(promptIds) :]
@@ -169,10 +174,18 @@ class InferenceService:
         """Yield decoded text deltas as tokens are produced."""
         with self._gpuCoordinator.inference():
             tokenizer, runner, _ = self._prepare(prompt, checkpointId)
-            promptIds = self._encodePrompt(tokenizer, prompt, runner.config.maxSeqLen)
+            promptIds = self._encodePrompt(
+                tokenizer,
+                prompt,
+                runner.config.maxSeqLen,
+                options.maxTokens,
+            )
             inputIds = torch.tensor([promptIds], dtype=torch.long)
+            generatedIds: list[int] = []
+            emittedText = ""
             for tokenId in runner.streamGenerate(inputIds, options):
-                delta = tokenizer.decode([tokenId])
+                generatedIds.append(tokenId)
+                delta, emittedText = self._decodeDelta(tokenizer, generatedIds, emittedText)
                 if delta:
                     yield delta
 
@@ -209,12 +222,42 @@ class InferenceService:
         tokenizer: BPETokenizer,
         prompt: str,
         maxSeqLen: int,
+        maxNewTokens: int = 0,
     ) -> list[int]:
-        """Encode the prompt and keep its last `maxSeqLen` tokens."""
+        """Encode the prompt, keeping its tail and reserving room for generation."""
         tokenIds = tokenizer.encode(prompt, addSpecialTokens=False)
         if not tokenIds:
             raise ValidationError("Le prompt ne contient aucun token")
-        return tokenIds[-maxSeqLen:]
+        # Never let the prompt eat the whole context window: keep at least half
+        # (or all requested tokens when smaller) free for the generated answer.
+        reserved = max(0, min(maxNewTokens, maxSeqLen // 2))
+        budget = max(1, maxSeqLen - reserved)
+        return tokenIds[-budget:]
+
+    @staticmethod
+    def _decodeDelta(
+        tokenizer: BPETokenizer,
+        tokenIds: list[int],
+        emittedText: str,
+    ) -> tuple[str, str]:
+        """Decode accumulated ids and return the newly readable text.
+
+        Byte-level BPE tokens can end in the middle of a multi-byte UTF-8
+        character. Decoding a single token in isolation therefore yields a
+        replacement character, so we decode the whole prefix and hold back
+        trailing invalid bytes until the next tokens complete the character.
+        """
+        decoded = tokenizer.decode(tokenIds)
+        if decoded.endswith("\ufffd"):
+            return "", emittedText
+        if decoded.startswith(emittedText):
+            return decoded[len(emittedText) :], decoded
+        common = 0
+        limit = min(len(decoded), len(emittedText))
+        while common < limit and decoded[common] == emittedText[common]:
+            common += 1
+        delta = decoded[common:]
+        return delta, emittedText[:common] + delta
 
     @staticmethod
     def _modelInfo(checkpoint: Checkpoint) -> dict[str, object]:

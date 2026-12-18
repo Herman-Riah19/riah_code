@@ -11,8 +11,9 @@ from apps.modules.corpus.repositories.corpusRepository import CorpusRepository
 from apps.modules.shared.config import settings
 from apps.modules.shared.decorators.auth import requireAuth
 from apps.modules.shared.decorators.validation import validateInput
-from apps.modules.shared.kernel.job import JobRepository
 from apps.modules.shared.kernel.workerPool import WorkerPool
+from apps.modules.shared.repositories.jobRepository import JobRepository
+from apps.modules.shared.services.jobService import JobService
 
 from ..models.tokenizerModel import (
     CorpusEncodeRequest,
@@ -51,7 +52,9 @@ class TokenizerContainer:
     @classmethod
     def getJobRepository(cls) -> JobRepository:
         if cls._jobRepository is None:
-            cls._jobRepository = JobRepository()
+            repository = JobRepository(settings.dataDir / "jobs.sqlite")
+            JobService(repository).recoverInterruptedJobs()
+            cls._jobRepository = repository
         return cls._jobRepository
 
     @classmethod

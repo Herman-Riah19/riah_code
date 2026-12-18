@@ -13,8 +13,10 @@ from apps.modules.shared.kernel.exceptions import (
     TokenizerNotFoundError,
     ValidationError,
 )
-from apps.modules.shared.kernel.job import Job, JobRepository, JobStatus, JobType
 from apps.modules.shared.kernel.workerPool import WorkerPool
+from apps.modules.shared.models.jobModel import Job, JobStatus, JobType
+from apps.modules.shared.repositories.jobRepository import JobRepository
+from apps.modules.shared.services.jobService import JobService
 
 from ..models.tokenizerModel import BPETokenizer, TokenizerConfig, VocabInfo
 from ..pipelines.corpusEncoderPipeline import CorpusEncoder
@@ -34,7 +36,7 @@ class TokenizerService:
     ) -> None:
         self._tokenizerRepo = tokenizerRepo
         self._corpusRepo = corpusRepo
-        self._jobRepo = jobRepo
+        self._jobService = JobService(jobRepo)
         self._workerPool = workerPool
 
     def trainTokenizer(
@@ -45,7 +47,7 @@ class TokenizerService:
         userId: str,
     ) -> Job:
         """Create a pending training job, queue it and return it."""
-        job = Job.create(
+        job = self._jobService.createJob(
             jobType=JobType.TOKENIZER_TRAINING,
             config={
                 **self._serializeConfig(config),
@@ -54,7 +56,6 @@ class TokenizerService:
             },
             userId=userId,
         )
-        self._jobRepo.save(job)
         self._workerPool.submit(
             self._runTokenizerTraining,
             job.id,
@@ -79,7 +80,7 @@ class TokenizerService:
                 details={"path": str(resolvedPath)},
             )
 
-        job = Job.create(
+        job = self._jobService.createJob(
             jobType=JobType.CORPUS_ENCODING,
             config={
                 "tokenizerPath": str(resolvedPath),
@@ -88,7 +89,6 @@ class TokenizerService:
             },
             userId=userId,
         )
-        self._jobRepo.save(job)
         self._workerPool.submit(
             self._runCorpusEncoding,
             job.id,
@@ -100,8 +100,12 @@ class TokenizerService:
 
     def getJob(self, jobId: str, userId: str) -> Job:
         """Return one job owned by the user, or raise when unknown."""
-        job = self._jobRepo.findById(jobId)
-        if job is None or job.userId != userId:
+        job = self._jobService.findById(jobId)
+        if (
+            job is None
+            or job.userId != userId
+            or job.jobType not in (JobType.TOKENIZER_TRAINING, JobType.CORPUS_ENCODING)
+        ):
             raise ResourceNotFoundError("Job introuvable", details={"jobId": jobId})
         return job
 
@@ -176,7 +180,7 @@ class TokenizerService:
             job.error = str(error)
         finally:
             job.finishedAt = datetime.now(UTC)
-            self._jobRepo.save(job)
+            self._jobService.save(job)
 
     def _runCorpusEncoding(
         self,
@@ -203,15 +207,15 @@ class TokenizerService:
             job.error = str(error)
         finally:
             job.finishedAt = datetime.now(UTC)
-            self._jobRepo.save(job)
+            self._jobService.save(job)
 
     def _startJob(self, jobId: str) -> Job | None:
-        job = self._jobRepo.findById(jobId)
+        job = self._jobService.findById(jobId)
         if job is None:
             return None
         job.status = JobStatus.RUNNING
         job.startedAt = datetime.now(UTC)
-        self._jobRepo.save(job)
+        self._jobService.save(job)
         return job
 
     @staticmethod

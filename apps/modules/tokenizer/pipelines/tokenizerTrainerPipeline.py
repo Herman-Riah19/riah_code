@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from itertools import chain
 
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers, processors, trainers
 from tokenizers.normalizers import NFKC, Sequence
@@ -13,6 +14,9 @@ from tokenizers.normalizers import NFKC, Sequence
 from apps.modules.shared.kernel.exceptions import ValidationError
 
 from ..models.tokenizerModel import TokenizerConfig, VocabInfo
+
+STATS_SAMPLE_DOCS = 200
+STATS_SAMPLE_CHARS = 200_000
 
 
 class TokenizerTrainer:
@@ -38,12 +42,36 @@ class TokenizerTrainer:
         return tokenizer
 
     def train(self, corpusIterator: Iterable[str]) -> VocabInfo:
-        """Train on a stream of texts and return vocabulary metadata."""
-        texts = [text for text in corpusIterator if text and text.strip()]
-        if not texts:
+        """Train on a stream of texts and return vocabulary metadata.
+
+        Texts are streamed into the BPE trainer instead of being loaded into
+        memory. Statistics (compression ratio, OOV rate) are measured on a
+        bounded sample so large corpora do not exhaust RAM.
+        """
+        iterator = iter(corpusIterator)
+        firstText: str | None = None
+        for text in iterator:
+            if text and text.strip():
+                firstText = text
+                break
+
+        if firstText is None:
             raise ValidationError(
                 "Corpus vide: impossible d'entrainer le tokenizer",
             )
+
+        sampleTexts: list[str] = []
+        sampleChars = 0
+
+        def streamedTexts() -> Iterator[str]:
+            nonlocal sampleChars
+            for text in chain((firstText,), iterator):
+                if not text or not text.strip():
+                    continue
+                if len(sampleTexts) < STATS_SAMPLE_DOCS and sampleChars < STATS_SAMPLE_CHARS:
+                    sampleTexts.append(text)
+                    sampleChars += len(text)
+                yield text
 
         trainer = trainers.BpeTrainer(
             vocab_size=self._config.vocabSize,
@@ -52,11 +80,10 @@ class TokenizerTrainer:
             show_progress=self._config.showProgress,
         )
         self._hfTokenizer.train_from_iterator(
-            texts,
+            streamedTexts(),
             trainer=trainer,
-            length=len(texts),
         )
-        return self._computeVocabInfo(texts)
+        return self._computeVocabInfo(sampleTexts)
 
     def _computeVocabInfo(self, texts: list[str]) -> VocabInfo:
         vocab = self._hfTokenizer.get_vocab()

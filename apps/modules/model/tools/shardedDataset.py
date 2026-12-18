@@ -137,7 +137,8 @@ class ShardedTokenDataset(IterableDataset[dict[str, torch.Tensor]]):
                     if self._vocabSize is not None and window.max() >= self._vocabSize:
                         raise ValueError(
                             f"Token ID {int(window.max())} in {shardPath} exceeds "
-                            f"model vocabulary size {self._vocabSize}"
+                            f"model vocabulary size {self._vocabSize}. "
+                            "Re-encode the corpus with the active tokenizer before training."
                         )
                     yield {
                         "input_ids": torch.from_numpy(window[:-1]),
