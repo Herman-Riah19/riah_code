@@ -19,6 +19,9 @@ type Story = StoryObj<typeof TrainingForm>
 const values = {
   preset: '125M',
   modelName: 'default',
+  trainingMode: 'pretrain' as const,
+  sftDataset: '',
+  valRatio: 0.1,
   batchSize: 8,
   seqLen: 512,
   maxSteps: 100000,
@@ -52,5 +55,46 @@ export const TinyPreset: Story = {
       maxSteps: 10000,
       dtype: 'fp32',
     },
+  },
+}
+
+export const SftMode: Story = {
+  args: {
+    values: {
+      ...values,
+      trainingMode: 'sft',
+      sftDataset: 'corpus-chat-fr-en-mg.jsonl',
+    },
+    sftDatasets: [
+      {
+        name: 'corpus-chat-fr-en-mg.jsonl',
+        path: 'data/sft/corpus-chat-fr-en-mg.jsonl',
+        sizeBytes: 524288,
+        exampleCount: 1200,
+        messageCount: 2400,
+        assistantMessageCount: 1200,
+        characterCount: 420000,
+      },
+      {
+        name: 'malagasy-chat.jsonl',
+        path: 'data/sft/malagasy-chat.jsonl',
+        sizeBytes: 262144,
+        exampleCount: 600,
+        messageCount: 1200,
+        assistantMessageCount: 600,
+        characterCount: 210000,
+      },
+    ],
+  },
+}
+
+export const SftModeWithoutDataset: Story = {
+  args: {
+    values: {
+      ...values,
+      trainingMode: 'sft',
+      sftDataset: '',
+    },
+    sftDatasets: [],
   },
 }

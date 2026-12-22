@@ -11,8 +11,16 @@ import { ContentCard } from '@/components/molecules/ContentCard'
 import { ToggleGroup, type ToggleOption } from '@/components/molecules/ToggleGroup'
 import { TextField } from '@/components/molecules/TextField'
 import { formatNumber } from '@/utils/format'
+import type { TokenizerCorpusSource } from '@/types/tokenizer'
+
+const SOURCE_OPTIONS: ToggleOption[] = [
+  { value: 'corpus', label: 'Corpus nettoye' },
+  { value: 'malagasy', label: 'Malagasy (data.jsonl)' },
+]
 
 export interface TokenizerEncodePanelProps {
+  source?: TokenizerCorpusSource
+  onSourceChange?: (source: TokenizerCorpusSource) => void
   shardSizeTokens: number
   onShardSizeTokensChange: (value: number) => void
   languages: string[]
@@ -26,6 +34,8 @@ export interface TokenizerEncodePanelProps {
 }
 
 export const TokenizerEncodePanel: React.FC<TokenizerEncodePanelProps> = ({
+  source = 'corpus',
+  onSourceChange,
   shardSizeTokens,
   onShardSizeTokensChange,
   languages,
@@ -47,6 +57,15 @@ export const TokenizerEncodePanel: React.FC<TokenizerEncodePanelProps> = ({
     onShardSizeTokensChange(Math.min(100_000_000, Math.max(1_000, parsed)))
   }
 
+  const isMalagasy = source === 'malagasy'
+
+  const handleSourceChange = (values: string[]) => {
+    const next = values[0]
+    if (next === 'corpus' || next === 'malagasy') {
+      onSourceChange?.(next)
+    }
+  }
+
   return (
     <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
       <Stack spacing="md">
@@ -55,11 +74,28 @@ export const TokenizerEncodePanel: React.FC<TokenizerEncodePanelProps> = ({
             Encoder le corpus
           </Heading>
           <Text size="sm" color="muted">
-            Transformez chaque document nettoye en identifiants et ecrivez des shards binaires.
+            Transformez chaque document en identifiants et ecrivez des shards binaires.
           </Text>
         </Stack>
 
         <Divider className="mb-2" />
+
+        <Stack spacing="sm">
+          <Text size="sm" weight="semibold" color="default">
+            Source du corpus
+          </Text>
+          <ToggleGroup
+            options={SOURCE_OPTIONS}
+            value={[source]}
+            onChange={handleSourceChange}
+            isDisabled={isDisabled}
+          />
+          <Text size="xs" color="muted">
+            {isMalagasy
+              ? 'Le corpus malagasy (data/corpus/data.jsonl) est encode en shards MG.'
+              : 'Le corpus nettoye est filtre par les langues selectionnees.'}
+          </Text>
+        </Stack>
 
         {!hasTokenizer && (
           <Alert
@@ -81,26 +117,28 @@ export const TokenizerEncodePanel: React.FC<TokenizerEncodePanelProps> = ({
           onChange={(event) => handleShardSizeChange(event.currentTarget.value)}
         />
 
-        <Stack spacing="sm">
-          <Flex align="center" justify="between">
-            <Text size="sm" weight="semibold" color="default">
-              Langues a encoder
-            </Text>
+        {!isMalagasy && (
+          <Stack spacing="sm">
+            <Flex align="center" justify="between">
+              <Text size="sm" weight="semibold" color="default">
+                Langues a encoder
+              </Text>
+              <Text size="xs" color="muted">
+                {languages.length === 0 ? 'Toutes les langues' : `${languages.length} selectionnee(s)`}
+              </Text>
+            </Flex>
+            <ToggleGroup
+              options={languageOptions}
+              value={languages}
+              onChange={onLanguagesChange}
+              multiple
+              isDisabled={isDisabled}
+            />
             <Text size="xs" color="muted">
-              {languages.length === 0 ? 'Toutes les langues' : `${languages.length} selectionnee(s)`}
+              Laissez vide pour encoder l'integralite du corpus.
             </Text>
-          </Flex>
-          <ToggleGroup
-            options={languageOptions}
-            value={languages}
-            onChange={onLanguagesChange}
-            multiple
-            isDisabled={isDisabled}
-          />
-          <Text size="xs" color="muted">
-            Laissez vide pour encoder l'integralite du corpus.
-          </Text>
-        </Stack>
+          </Stack>
+        )}
 
         <Flex align="center" justify="end" className="pt-2">
           <Button

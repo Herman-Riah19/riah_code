@@ -20,6 +20,7 @@ from torch.nn.utils import clip_grad_norm_
 from ..models.trainingModel import Checkpoint, TrainingConfig, TrainingResult
 from ..repositories.checkpointRepository import CheckpointRepository
 from ..tools.shardedDataset import ShardedTokenDataset
+from ..tools.sftChatDataset import SftChatDataset
 from ..tools.trainingSetup import Lion, TrainingSetup
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -79,14 +80,20 @@ class TrainingLoop:
         self._dtype: torch.dtype = modelRunner.dtype
         self._model = modelRunner.model
 
-        self._setup = TrainingSetup(config, modelRunner)
+        self._setup = TrainingSetup(config, modelRunner, tokenizer)
         self.optimizer = self._setup.createOptimizer()
         self.scheduler = self._setup.createScheduler(self.optimizer)
         self.scaler = self._setup.createScaler()
-        self.trainLoader = self._setup.createLoader(config.trainShards, shuffle=True)
-        self.valLoader = (
-            self._setup.createLoader(config.valShards, shuffle=False) if config.valShards else None
-        )
+        if config.trainingMode == "sft":
+            self.trainLoader = self._setup.createSftLoader("train", shuffle=True)
+            self.valLoader = self._setup.createSftLoader("val", shuffle=False)
+        else:
+            self.trainLoader = self._setup.createLoader(config.trainShards, shuffle=True)
+            self.valLoader = (
+                self._setup.createLoader(config.valShards, shuffle=False)
+                if config.valShards
+                else None
+            )
 
         self.step = 0
         self.epoch = 0
@@ -123,6 +130,8 @@ class TrainingLoop:
     def train(self) -> TrainingResult:
         """Run until `maxSteps`, cancellation or `maxEpochs` are reached."""
         if self.trainLoader is None:
+            if self._config.trainingMode == "sft":
+                raise ValueError("Aucun exemple SFT d'entrainement fourni")
             raise ValueError("Aucun shard d'entrainement fourni")
         startedAt = time.perf_counter()
         self._runStartedAt = startedAt
@@ -240,11 +249,11 @@ class TrainingLoop:
         return maxEpochs is not None and self.epoch >= maxEpochs
 
     def _newEpochIterator(self) -> Iterator[dict[str, torch.Tensor]]:
-        """Start a fresh pass over the training shards."""
+        """Start a fresh pass over the training shards or SFT examples."""
         if self.trainLoader is None:  # pragma: no cover - checked by train()
             raise ValueError("Aucun shard d'entrainement fourni")
         dataset = self.trainLoader.dataset
-        if isinstance(dataset, ShardedTokenDataset):
+        if isinstance(dataset, (ShardedTokenDataset, SftChatDataset)):
             dataset.setEpoch(self.epoch)
         return iter(self.trainLoader)
 
@@ -349,7 +358,7 @@ class TrainingLoop:
             self._restoreRng(rng)
 
         dataset = self.trainLoader.dataset if self.trainLoader is not None else None
-        if isinstance(dataset, ShardedTokenDataset):
+        if isinstance(dataset, (ShardedTokenDataset, SftChatDataset)):
             dataset.setEpoch(self.epoch)
 
     def _checkpointId(self, tag: str) -> str:

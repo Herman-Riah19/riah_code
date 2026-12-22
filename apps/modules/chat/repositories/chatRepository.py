@@ -217,21 +217,34 @@ class ChatRepository:
                 seed=(int(rawOptions["seed"]) if rawOptions.get("seed") is not None else None),
                 stream=bool(rawOptions.get("stream", True)),
             )
-        role = value.get("role", "user")
-        if role not in ("system", "user", "assistant"):
+        rawRole = value.get("role", "user")
+        role: Literal["system", "user", "assistant"]
+        if rawRole == "system":
+            role = "system"
+        elif rawRole == "assistant":
+            role = "assistant"
+        else:
             role = "user"
+        rawTokens = value.get("tokens")
+        tokens = int(rawTokens) if isinstance(rawTokens, (int, str)) else None
+        rawMetadata = value.get("metadata")
+        metadata = (
+            {str(key): item for key, item in rawMetadata.items()}
+            if isinstance(rawMetadata, dict)
+            else {}
+        )
         return ChatMessage(
             id=str(value.get("id", "")),
             role=role,
             content=str(value.get("content", "")),
             timestamp=timestamp,
-            tokens=int(value["tokens"]) if value.get("tokens") is not None else None,
+            tokens=tokens,
             generationOptions=options,
             checkpointId=(
                 str(value["checkpointId"]) if value.get("checkpointId") is not None else None
             ),
             parentId=str(value["parentId"]) if value.get("parentId") else None,
-            metadata=dict(value.get("metadata", {})),
+            metadata=metadata,
         )
 
 

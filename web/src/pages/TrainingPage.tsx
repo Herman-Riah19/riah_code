@@ -36,12 +36,16 @@ export function TrainingPage() {
     activeJob,
     history,
     checkpoints,
+    sftDatasets,
     isLoading,
     isSubmitting,
     isStreaming,
     error,
     preset,
     modelName,
+    trainingMode,
+    sftDataset,
+    valRatio,
     batchSize,
     seqLen,
     maxSteps,
@@ -94,6 +98,15 @@ export function TrainingPage() {
         break;
       case "modelName":
         setFormField("modelName", String(value));
+        break;
+      case "trainingMode":
+        setFormField("trainingMode", value as TrainingDashboardState["trainingMode"]);
+        break;
+      case "sftDataset":
+        setFormField("sftDataset", String(value));
+        break;
+      case "valRatio":
+        setFormField("valRatio", Number(value));
         break;
       case "dtype":
         setFormField("dtype", value as TrainingDashboardState["dtype"]);
@@ -194,6 +207,9 @@ export function TrainingPage() {
                 values={{
                   preset,
                   modelName,
+                  trainingMode,
+                  sftDataset,
+                  valRatio,
                   batchSize,
                   seqLen,
                   maxSteps,
@@ -203,6 +219,7 @@ export function TrainingPage() {
                   checkpointInterval,
                   dtype,
                 }}
+                sftDatasets={sftDatasets}
                 isSubmitting={isSubmitting}
                 onChange={handleFormChange}
                 onSubmit={handleStartTraining}

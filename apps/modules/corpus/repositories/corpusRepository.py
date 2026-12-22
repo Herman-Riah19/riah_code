@@ -55,6 +55,11 @@ class CorpusRepository:
         self._initDirs()
         self._initSchema()
 
+    @property
+    def baseDir(self) -> Path:
+        """Root directory holding raw, clean and shard corpus data."""
+        return self._baseDir
+
     def _initDirs(self) -> None:
         for path in (self._rawDir, self._cleanDir, self._shardDir):
             path.mkdir(parents=True, exist_ok=True)

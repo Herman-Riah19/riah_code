@@ -373,7 +373,13 @@ class TestTrainingFailures:
 
         assert job.status is JobStatus.COMPLETED
         stored = TrainingConfig.fromDict(job.config["trainingConfig"])
-        assert stored.trainShards == [fallbackShard.resolve()]
+        assert len(stored.trainShards) == 1
+        assert stored.trainShards[0].is_file()
+        assert stored.trainShards[0].name == "train.bin"
+        assert (
+            stored.trainShards[0].parent.parent.parent == fixture.corpusRepo.getShardDir().resolve()
+        )
+        assert fallbackShard.is_file()
 
     def test_missing_tokenizer_is_tolerated(self, fixture: TrainingFixture) -> None:
         assert not fixture.tokenizerRepo.exists()

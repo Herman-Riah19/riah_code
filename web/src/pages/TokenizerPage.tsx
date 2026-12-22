@@ -15,7 +15,7 @@ import { useTokenizerDashboard } from '@/hooks/useTokenizerDashboard'
 import { formatNumber } from '@/utils/format'
 import type { JobConfigField } from '@/types/job'
 
-const TOKENIZER_LANGUAGES = ['fr', 'en', 'es', 'de']
+const TOKENIZER_LANGUAGES = ['fr', 'en', 'es', 'de', 'mg']
 
 const TRAIN_PROGRESS_LABELS: Record<string, string> = {
   vocabSize: 'Taille du vocabulaire',
@@ -32,6 +32,7 @@ const ENCODE_PROGRESS_LABELS: Record<string, string> = {
 }
 
 const TRAIN_CONFIG_FIELDS: JobConfigField[] = [
+  { key: 'source', label: 'Source', icon: 'database-icon' },
   { key: 'languages', label: 'Langues', icon: 'globe-icon' },
   { key: 'vocabSize', label: 'Vocabulaire', icon: 'hash-icon' },
   { key: 'minFrequency', label: 'Frequence min' },
@@ -40,6 +41,7 @@ const TRAIN_CONFIG_FIELDS: JobConfigField[] = [
 ]
 
 const ENCODE_CONFIG_FIELDS: JobConfigField[] = [
+  { key: 'source', label: 'Source', icon: 'database-icon' },
   { key: 'languages', label: 'Langues', icon: 'globe-icon' },
   { key: 'shardSizeTokens', label: 'Taille shard', icon: 'hard-drive-icon' },
 ]
@@ -66,15 +68,19 @@ export function TokenizerPage() {
     corpusSampleSize,
     numThreads,
     trainLanguages,
+    trainSource,
     setVocabSize,
     setMinFrequency,
     setCorpusSampleSize,
     setNumThreads,
     setTrainLanguages,
+    setTrainSource,
     shardSizeTokens,
     encodeLanguages,
+    encodeSource,
     setShardSizeTokens,
     setEncodeLanguages,
+    setEncodeSource,
     preview,
     isPreviewing,
     previewError,
@@ -209,6 +215,8 @@ export function TokenizerPage() {
 
       {activeTab === 'train' && (
         <TokenizerTrainPanel
+          source={trainSource}
+          onSourceChange={setTrainSource}
           vocabSize={vocabSize}
           onVocabSizeChange={setVocabSize}
           minFrequency={minFrequency}
@@ -228,6 +236,8 @@ export function TokenizerPage() {
 
       {activeTab === 'encode' && (
         <TokenizerEncodePanel
+          source={encodeSource}
+          onSourceChange={setEncodeSource}
           shardSizeTokens={shardSizeTokens}
           onShardSizeTokensChange={setShardSizeTokens}
           languages={encodeLanguages}

@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field
 from tokenizers import Tokenizer as HFTokenizer
@@ -244,6 +244,7 @@ class TokenizerTrainRequest(BaseModel):
     minFrequency: int = Field(default=2, ge=1)
     corpusSampleSize: int = Field(default=20_000, ge=1, le=1_000_000)
     languages: list[str] = Field(default_factory=lambda: ["fr"], min_length=1)
+    source: Literal["corpus", "malagasy"] = "corpus"
     showProgress: bool = False
     numThreads: int = Field(default=4, ge=1, le=64)
 
@@ -263,6 +264,7 @@ class CorpusEncodeRequest(BaseModel):
     tokenizerPath: str | None = None
     shardSizeTokens: int = Field(default=100_000_000, ge=1_000)
     languages: list[str] | None = Field(default=None, min_length=1)
+    source: Literal["corpus", "malagasy"] = "corpus"
 
 
 class TokenizerPreviewRequest(BaseModel):

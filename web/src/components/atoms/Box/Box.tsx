@@ -7,6 +7,7 @@ export type BoxBackground = 'transparent' | 'default' | 'muted' | 'accent'
 
 export interface BoxProps extends React.HTMLAttributes<HTMLDivElement> {
   as?: keyof React.JSX.IntrinsicElements
+  ref?: React.Ref<HTMLDivElement>
   padding?: BoxPadding
   paddingX?: BoxPadding
   paddingY?: BoxPadding
@@ -64,6 +65,7 @@ const BACKGROUND_MAP: Record<BoxBackground, string> = {
 
 export const Box: React.FC<BoxProps> = ({
   as: Tag = 'div',
+  ref,
   padding,
   paddingX,
   paddingY,
@@ -89,7 +91,7 @@ export const Box: React.FC<BoxProps> = ({
 
   return (
     // @ts-expect-error – polymorphic as prop
-    <Tag className={cls} style={style} {...rest}>
+    <Tag ref={ref} className={cls} style={style} {...rest}>
       {children}
     </Tag>
   )

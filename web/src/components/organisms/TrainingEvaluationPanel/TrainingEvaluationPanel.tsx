@@ -13,11 +13,12 @@ import { formatNumber } from '@/utils/format'
 import type { GenerationOutput } from '@/types/training'
 
 const DEFAULT_SUGGESTIONS = [
-  "Qu'est-ce que l'intelligence artificielle ?",
-  'Explique la relativite generale simplement.',
-  'Ecrire une fonction Python pour trier une liste.',
-  'Quels sont les dangers du changement climatique ?',
-  "Resume l'histoire de France en 100 mots.",
+  "Qui est Jesus-Christ ?",
+  "Que raconte le livre de la Genese ?",
+  "Resume la vie de Jesus selon les visions de Maria Valtorta.",
+  "Que sais-tu sur Madagascar ?",
+  "Inona ny vaovao momba an'i Madagasikara ?",
+  "Miteny malagasy ve ianao ?",
 ]
 
 export interface TrainingEvaluationPanelProps {
@@ -104,7 +105,7 @@ export const TrainingEvaluationPanel: React.FC<TrainingEvaluationPanelProps> = (
         )}
         <Box className="border-t border-border pt-4">
           <Text size="sm" color="muted" className="mb-2">
-            Suggestions de prompts d'evaluation
+            Suggestions de prompts d'evaluation (alignees sur le corpus)
           </Text>
           <Flex wrap gap="sm">
             {suggestions.map((suggestion) => (
@@ -113,7 +114,8 @@ export const TrainingEvaluationPanel: React.FC<TrainingEvaluationPanelProps> = (
                 variant="ghost"
                 size="sm"
                 onClick={() => onSuggestionSelect(suggestion)}
-                className="max-w-[200px] truncate"
+                className="max-w-full whitespace-normal px-3 py-1.5 text-left"
+                style={{ height: 'auto' }}
               >
                 {suggestion}
               </Button>

@@ -29,6 +29,7 @@ from ..models.modelConfig import MODEL_PRESETS, ModelConfig
 from ..models.trainingModel import Checkpoint, TrainingConfig, TrainingResult
 from ..pipelines.trainingPipeline import TrainingLoop
 from ..repositories.checkpointRepository import CheckpointRepository, TRAINING_LOG_FILE_NAME
+from ..tools.shardSplitter import ShardSplitter
 from .gpuExecutionCoordinator import GPUExecutionCoordinator
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -69,7 +70,7 @@ class TrainingService:
 
     def startTraining(self, config: TrainingConfig, userId: str) -> Job:
         """Create, queue and return a new training job."""
-        resolvedConfig = self._ensureTrainShards(config)
+        resolvedConfig = self._prepareTrainingConfig(config)
         job = Job.create(jobType=JobType.TRAINING, config={}, userId=userId)
         runConfig = replace(
             resolvedConfig,
@@ -110,6 +111,7 @@ class TrainingService:
                     "checkpointId": checkpoint.id,
                 },
             )
+        resolvedConfig = self._prepareTrainingConfig(resolvedConfig)
 
         # The checkpoint weights define the architecture: the model must be
         # rebuilt with the saved model config, not the current tokenizer config.
@@ -564,6 +566,68 @@ class TrainingService:
             self._jobService.save(job)
 
         return handler
+
+    def _prepareTrainingConfig(self, config: TrainingConfig) -> TrainingConfig:
+        """Validate the data sources and derive a leak-free validation split."""
+        if config.trainingMode == "sft":
+            return self._prepareSftConfig(config)
+        return self._preparePretrainConfig(config)
+
+    def _prepareSftConfig(self, config: TrainingConfig) -> TrainingConfig:
+        """Ensure SFT runs have a tokenizer and an existing chat dataset."""
+        if not self._tokenizerRepo.exists():
+            raise ValidationError(
+                "Tokenizer requis pour l'entrainement SFT",
+                details={"trainingMode": "sft"},
+            )
+        if config.sftDatasetPath is None:
+            raise ValidationError(
+                "Dataset SFT requis pour l'entrainement en mode sft",
+                details={"trainingMode": "sft"},
+            )
+        datasetPath = Path(config.sftDatasetPath)
+        if not datasetPath.is_file():
+            raise ValidationError(
+                "Dataset SFT introuvable",
+                details={"path": str(datasetPath)},
+            )
+        return config
+
+    def _preparePretrainConfig(self, config: TrainingConfig) -> TrainingConfig:
+        """Fall back to corpus shards and derive train/val shards when needed."""
+        resolved = self._ensureTrainShards(config)
+        if resolved.valShards:
+            self._ensureDisjointShards(resolved.trainShards, resolved.valShards)
+            return resolved
+
+        shardDir = self._corpusRepo.getShardDir()
+        splitter = ShardSplitter(valRatio=resolved.valRatio, seed=resolved.seed)
+        try:
+            split = splitter.split(resolved.trainShards, shardDir)
+        except FileNotFoundError as error:
+            raise ValidationError(
+                "Shard d'entrainement introuvable",
+                details={"reason": str(error)},
+            ) from error
+        return replace(
+            resolved,
+            trainShards=split.trainShards or resolved.trainShards,
+            valShards=split.valShards,
+        )
+
+    @staticmethod
+    def _ensureDisjointShards(
+        trainShards: list[Path],
+        valShards: list[Path],
+    ) -> None:
+        """Reject train/validation shard lists that share a file."""
+        trainSet = {path.resolve() for path in trainShards}
+        overlap = sorted(str(path.resolve()) for path in valShards if path.resolve() in trainSet)
+        if overlap:
+            raise ValidationError(
+                "Les shards train et validation se chevauchent",
+                details={"overlap": overlap},
+            )
 
     def _ensureTrainShards(self, config: TrainingConfig) -> TrainingConfig:
         """Fall back to the corpus shard directory when no shard is given."""

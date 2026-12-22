@@ -58,11 +58,27 @@ export interface TrainingJobConfig {
   resumeFrom?: string
 }
 
+export type TrainingMode = 'pretrain' | 'sft'
+
+/** Local JSONL chat dataset exposed by the SFT dataset API. */
+export interface SftDatasetInfo {
+  name: string
+  path: string
+  sizeBytes: number
+  exampleCount: number
+  messageCount: number
+  assistantMessageCount: number
+  characterCount: number
+}
+
 /** Training configuration (mirrors backend TrainingConfig). */
 export interface TrainingConfig {
   modelConfig: ModelConfig
   trainShards: string[]
   valShards: string[]
+  trainingMode: TrainingMode
+  sftDatasetPath: string | null
+  valRatio: number
   modelName: string
   batchSize: number
   microBatchSize: number | null
@@ -173,6 +189,9 @@ export interface TrainStartPayload {
   modelName: string
   trainShards?: string[]
   valShards?: string[]
+  trainingMode?: TrainingMode
+  sftDataset?: string
+  valRatio?: number
   batchSize: number
   microBatchSize?: number
   seqLen: number
@@ -242,6 +261,7 @@ export interface TrainingDashboardState {
   history: TrainingHistoryEntry[]
   checkpoints: CheckpointInfo[]
   presets: ModelPreset[]
+  sftDatasets: SftDatasetInfo[]
   isLoading: boolean
   isSubmitting: boolean
   isStreaming: boolean
@@ -250,6 +270,9 @@ export interface TrainingDashboardState {
   // Form state
   preset: string
   modelName: string
+  trainingMode: TrainingMode
+  sftDataset: string
+  valRatio: number
   batchSize: number
   seqLen: number
   maxSteps: number

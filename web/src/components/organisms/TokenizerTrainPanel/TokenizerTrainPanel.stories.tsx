@@ -12,9 +12,11 @@ const meta: Meta<typeof TokenizerTrainPanel> = {
     onCorpusSampleSizeChange: { action: 'corpusSampleSizeChanged' },
     onNumThreadsChange: { action: 'numThreadsChanged' },
     onLanguagesChange: { action: 'languagesChanged' },
+    onSourceChange: { action: 'sourceChanged' },
     onTrain: { action: 'trainClicked' },
   },
   args: {
+    source: 'corpus',
     vocabSize: 32000,
     minFrequency: 2,
     corpusSampleSize: 20000,
@@ -40,6 +42,10 @@ export const Multilingual: Story = {
 
 export const NoLanguageSelected: Story = {
   args: { languages: [] },
+}
+
+export const MalagasyCorpus: Story = {
+  args: { source: 'malagasy', languages: ['mg'], availableLanguages: ['fr', 'en', 'es', 'de', 'mg'] },
 }
 
 export const Disabled: Story = {

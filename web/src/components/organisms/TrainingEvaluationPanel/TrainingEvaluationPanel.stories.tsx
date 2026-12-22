@@ -22,7 +22,7 @@ type Story = StoryObj<typeof TrainingEvaluationPanel>
 export const Default: Story = {
   args: {
     hasActiveJob: true,
-    prompt: "Qu'est-ce que l'intelligence artificielle ?",
+    prompt: 'Qui est Jesus-Christ ?',
     result: null,
   },
 }
@@ -30,12 +30,12 @@ export const Default: Story = {
 export const WithResult: Story = {
   args: {
     hasActiveJob: true,
-    prompt: 'Resume l histoire de France en 100 mots.',
+    prompt: 'Qui est Jesus-Christ ?',
     result: {
-      prompt: 'Resume l histoire de France en 100 mots.',
+      prompt: 'Qui est Jesus-Christ ?',
       completion:
-        "L'histoire de France commence avec les Gaulois, puis la conquete romaine...",
-      text: "L'histoire de France commence avec les Gaulois...",
+        'Jesus-Christ est le Fils de Dieu fait homme, ne a Bethleem et mort sur la croix pour le salut des hommes.',
+      text: 'Jesus-Christ est le Fils de Dieu fait homme...',
       generatedTokens: 128,
       checkpointId: 'train_abc:best',
     },
@@ -45,7 +45,7 @@ export const WithResult: Story = {
 export const Generating: Story = {
   args: {
     hasActiveJob: true,
-    prompt: 'Explique la relativite generale simplement.',
+    prompt: 'Que sais-tu sur Madagascar ?',
     isEvaluating: true,
     result: null,
   },

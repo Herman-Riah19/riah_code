@@ -177,6 +177,83 @@ class TestCorpusEncodingJob:
             )
 
 
+class TestMalagasyCorpusSource:
+    """Tokenizer training/encoding can read the local Malagasy data.jsonl file."""
+
+    @staticmethod
+    def seedMalagasyFile(fixture: ServiceFixture) -> None:
+        path = fixture.corpusRepo.baseDir / "data.jsonl"
+        lines = [
+            '{"title": "Malagasy", "content": "Miaraka isika amin ny fampianarana."}',
+            '{"title": "Faharoa", "content": "Ny teny malagasy dia fiteny be mpampiasa."}',
+            '{"title": "Fahatelo", "content": "Manoratra sy mamaky teny isika."}',
+        ]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_training_from_malagasy_file_completes(self, fixture: ServiceFixture) -> None:
+        self.seedMalagasyFile(fixture)
+
+        job = fixture.service.trainTokenizer(
+            config=TokenizerConfig(
+                vocabSize=300,
+                minFrequency=1,
+                showProgress=False,
+                numThreads=2,
+            ),
+            corpusSampleSize=100,
+            languages=["mg"],
+            userId="user-1",
+            source="malagasy",
+        )
+
+        assert job.status == JobStatus.COMPLETED
+        assert job.error is None
+        assert job.config["source"] == "malagasy"
+        assert fixture.tokenizerRepo.exists() is True
+
+    def test_encoding_malagasy_file_writes_mg_shards(self, fixture: ServiceFixture) -> None:
+        self.seedMalagasyFile(fixture)
+        fixture.service.trainTokenizer(
+            config=TokenizerConfig(
+                vocabSize=300,
+                minFrequency=1,
+                showProgress=False,
+                numThreads=2,
+            ),
+            corpusSampleSize=100,
+            languages=["mg"],
+            userId="user-1",
+            source="malagasy",
+        )
+
+        job = fixture.service.encodeFullCorpus(
+            tokenizerPath=None,
+            shardSizeTokens=20,
+            languages=["mg"],
+            userId="user-1",
+            source="malagasy",
+        )
+
+        assert job.status == JobStatus.COMPLETED
+        assert job.error is None
+        assert job.config["source"] == "malagasy"
+        assert job.progress["totalDocuments"] == 3
+        assert job.progress["languageDistribution"] == {"mg": 3}
+        shards = fixture.corpusRepo.getShardsForTraining()
+        assert shards
+        assert all(shard.languages == ["mg"] for shard in shards)
+
+    def test_invalid_source_is_rejected(self, fixture: ServiceFixture) -> None:
+        with pytest.raises(ValidationError):
+            fixture.service.trainTokenizer(
+                config=TokenizerConfig(vocabSize=300, showProgress=False),
+                corpusSampleSize=10,
+                languages=["fr"],
+                userId="user-1",
+                source="invalid",  # type: ignore[arg-type]
+            )
+
+
 class TestTokenizerPathResolution:
     """Path resolution must stay inside the tokenizer directory."""
 

@@ -15,8 +15,11 @@ from torch.utils.data import DataLoader
 
 from ..models.trainingModel import TrainingConfig
 from .shardedDataset import ShardedTokenDataset
+from .sftChatDataset import SFT_SPLIT, SftChatDataset
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from apps.modules.tokenizer.models.tokenizerModel import BPETokenizer
+
     from ..ml.modelRunner import ModelRunner
 
 
@@ -69,11 +72,17 @@ class Lion(Optimizer):
 class TrainingSetup:
     """Create the model-specific resources required by one training loop."""
 
-    def __init__(self, config: TrainingConfig, modelRunner: ModelRunner) -> None:
+    def __init__(
+        self,
+        config: TrainingConfig,
+        modelRunner: ModelRunner,
+        tokenizer: BPETokenizer | None = None,
+    ) -> None:
         self._config = config
         self._model = modelRunner.model
         self._device = modelRunner.device
         self._dtype = modelRunner.dtype
+        self._tokenizer = tokenizer
 
     def createOptimizer(self) -> Optimizer:
         """Build the optimizer selected by the configuration."""
@@ -180,6 +189,39 @@ class TrainingSetup:
             num_workers=max(0, config.numWorkers),
             pin_memory=self._device.type == "cuda",
             drop_last=True,
+            persistent_workers=False,
+        )
+
+    def createSftLoader(
+        self,
+        split: SFT_SPLIT,
+        shuffle: bool,
+    ) -> DataLoader | None:
+        """Build an iterable loader over the SFT chat examples of one split."""
+        if self._tokenizer is None:
+            raise ValueError("Tokenizer requis pour l'entrainement SFT")
+        config = self._config
+        if config.sftDatasetPath is None:
+            raise ValueError("Dataset SFT requis pour l'entrainement SFT")
+        dataset = SftChatDataset(
+            config.sftDatasetPath,
+            tokenizer=self._tokenizer,
+            seqLen=config.seqLen,
+            split=split,
+            valRatio=config.valRatio,
+            shuffle=shuffle,
+            seed=config.seed,
+            epoch=0,
+            vocabSize=config.modelConfig.vocabSize,
+        )
+        if dataset.exampleCount == 0:
+            return None
+        return DataLoader(
+            dataset,
+            batch_size=config.microBatchSize or config.batchSize,
+            num_workers=max(0, config.numWorkers),
+            pin_memory=self._device.type == "cuda",
+            drop_last=False,
             persistent_workers=False,
         )
 

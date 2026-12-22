@@ -12,8 +12,12 @@ from apps.modules.shared.config import Settings, settings
 # Import all modules to register blueprints
 from apps.modules.corpus import corpusBlueprint
 from apps.modules.tokenizer import tokenizerBlueprint
-from apps.modules.model import trainingBlueprint, inferenceBlueprint
 from apps.modules.chat import chatBlueprint, chatSock
+from apps.modules.model import (
+    inferenceBlueprint,
+    sftBlueprint,
+    trainingBlueprint,
+)
 from apps.modules.chat.controllers.chatController import createCompletion
 from apps.modules.shared.kernel.exceptions import RiahAppError
 from apps.modules.shared.monitoring.metrics import (
@@ -34,6 +38,7 @@ def createApp(config: Settings | None = None) -> Flask:
     appConfig.dataDir.mkdir(parents=True, exist_ok=True)
     appConfig.logsDir.mkdir(parents=True, exist_ok=True)
     appConfig.checkpointDir.mkdir(parents=True, exist_ok=True)
+    appConfig.sftDir.mkdir(parents=True, exist_ok=True)
     appConfig.corpusDir.mkdir(parents=True, exist_ok=True)
     appConfig.tokenizerDir.mkdir(parents=True, exist_ok=True)
     appConfig.chatHistoryDir.mkdir(parents=True, exist_ok=True)
@@ -45,6 +50,7 @@ def createApp(config: Settings | None = None) -> Flask:
     app.register_blueprint(corpusBlueprint)
     app.register_blueprint(tokenizerBlueprint)
     app.register_blueprint(trainingBlueprint)
+    app.register_blueprint(sftBlueprint)
     app.register_blueprint(inferenceBlueprint)
     app.register_blueprint(chatBlueprint)
     app.add_url_rule(

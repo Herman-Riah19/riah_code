@@ -2,6 +2,7 @@
 """Model Module - Transformer architecture, training, and inference."""
 
 from .controllers.inferenceController import InferenceContainer, inferenceBlueprint
+from .controllers.sftController import SftContainer, sftBlueprint
 from .controllers.trainingController import TrainingContainer, trainingBlueprint
 from .ml.modelRunner import ModelRunner
 from .ml.sampler import Sampler
@@ -39,6 +40,7 @@ __all__ = [
     "ModelRepository",
     "ModelRunner",
     "Sampler",
+    "SftContainer",
     "ShardedTokenDataset",
     "TrainingConfig",
     "TrainingContainer",
@@ -50,5 +52,6 @@ __all__ = [
     "TransformerBlock",
     "TransformerLM",
     "inferenceBlueprint",
+    "sftBlueprint",
     "trainingBlueprint",
 ]

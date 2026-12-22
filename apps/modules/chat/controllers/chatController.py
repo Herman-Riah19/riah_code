@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any
+from typing import Any, Literal, cast
 from uuid import uuid4
+
+from collections.abc import Iterator
 
 from flask import Blueprint, Response, jsonify, request, stream_with_context
 
 from apps.modules.model.models.generationModel import GenerationOptions as ModelOptions
 from apps.modules.model.services.inferenceService import InferenceService
+from apps.modules.shared.chatTemplate import buildChatPrompt
 from apps.modules.shared.config import settings
 from apps.modules.shared.decorators.auth import AuthenticatedUser, requireAuth
 from apps.modules.shared.decorators.validation import validateInput
@@ -61,13 +64,8 @@ class ChatContainer:
 
 
 def _messagesToPrompt(messages: list[dict[str, object]]) -> str:
-    """Build the same EOS-separated transcript as the chat session service."""
-    parts = [
-        f"{str(message.get('role', 'user'))}: {str(message.get('content', ''))}<|endoftext|>"
-        for message in messages
-    ]
-    parts.append("assistant:")
-    return "\n".join(parts)
+    """Build the same transcript as the chat session service."""
+    return buildChatPrompt(messages)
 
 
 @chatBlueprint.route("/completions", methods=["POST"])
@@ -223,9 +221,10 @@ def sendMessage(
         checkpointId=validated.checkpointId,
     )
     if validated.stream:
+        tokenIterator = cast("Iterator[str]", result)
 
         def stream() -> Any:
-            for token in result:
+            for token in tokenIterator:
                 yield f"data: {json.dumps({'type': 'token', 'content': token}, ensure_ascii=False)}\n\n"
             yield "data: [DONE]\n\n"
 
@@ -269,9 +268,10 @@ def exportSession(user: AuthenticatedUser, sessionId: str) -> Any:
             "Format d'export invalide",
             details={"format": exportFormat},
         )
+    exportFormatLiteral = cast('Literal["json", "markdown", "txt"]', exportFormat)
     content = ChatContainer.getChatRepository().exportSession(
         sessionId,
-        exportFormat,
+        exportFormatLiteral,
     )
     mimeTypes = {
         "json": "application/json",

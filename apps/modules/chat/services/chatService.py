@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from datetime import datetime
 from typing import Any
 
+from apps.modules.shared.chatTemplate import buildChatPrompt
 from apps.modules.shared.kernel.exceptions import ResourceNotFoundError
 
 from ..models.chatModel import ChatMessage, ChatSession, GenerationOptions
@@ -88,20 +89,9 @@ class ChatService:
         systemPrompt: str,
         messages: list[ChatMessage],
     ) -> str:
-        """Build a prompt the tokenizer can actually encode.
-
-        The project tokenizer only knows `<|endoftext|>` as a special token
-        (chat markers like `<|user|>` do not exist in its vocabulary). Turns
-        are therefore separated by the real EOS token and prefixed with plain
-        role labels.
-        """
-        parts: list[str] = []
-        if systemPrompt.strip():
-            parts.append(f"system: {systemPrompt.strip()}<|endoftext|>")
-        for message in messages:
-            parts.append(f"{message.role}: {message.content}<|endoftext|>")
-        parts.append("assistant:")
-        return "\n".join(parts)
+        """Build the same EOS-separated transcript as SFT and evaluation."""
+        formatted = [{"role": message.role, "content": message.content} for message in messages]
+        return buildChatPrompt(formatted, systemPrompt=systemPrompt)
 
     def _streamResponse(
         self,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { tokenizerApi } from '@/services/tokenizerApi'
 import type {
   TokenPreview,
+  TokenizerCorpusSource,
   TokenizerDashboardState,
   TokenizerJob,
   TokenizerVocabInfo,
@@ -34,9 +35,33 @@ export function useTokenizerDashboard(): TokenizerDashboardState {
   const [corpusSampleSize, setCorpusSampleSize] = useState(DEFAULT_CORPUS_SAMPLE_SIZE)
   const [numThreads, setNumThreads] = useState(DEFAULT_NUM_THREADS)
   const [trainLanguages, setTrainLanguages] = useState<string[]>(['fr'])
+  const [trainSource, setTrainSourceState] = useState<TokenizerCorpusSource>('corpus')
 
   const [shardSizeTokens, setShardSizeTokens] = useState(DEFAULT_SHARD_SIZE_TOKENS)
   const [encodeLanguages, setEncodeLanguages] = useState<string[]>([])
+  const [encodeSource, setEncodeSourceState] = useState<TokenizerCorpusSource>('corpus')
+
+  const setTrainSource = useCallback((source: TokenizerCorpusSource) => {
+    setTrainSourceState(source)
+    if (source === 'malagasy') {
+      setTrainLanguages(['mg'])
+    } else {
+      setTrainLanguages((current) =>
+        current.length === 1 && current[0] === 'mg' ? ['fr'] : current,
+      )
+    }
+  }, [])
+
+  const setEncodeSource = useCallback((source: TokenizerCorpusSource) => {
+    setEncodeSourceState(source)
+    if (source === 'malagasy') {
+      setEncodeLanguages(['mg'])
+    } else {
+      setEncodeLanguages((current) =>
+        current.length === 1 && current[0] === 'mg' ? [] : current,
+      )
+    }
+  }, [])
 
   const [preview, setPreview] = useState<TokenPreview | null>(null)
   const [isPreviewing, setIsPreviewing] = useState(false)
@@ -83,7 +108,7 @@ export function useTokenizerDashboard(): TokenizerDashboardState {
   }, [job, loadInfo])
 
   const train = useCallback(async () => {
-    if (trainLanguages.length === 0) {
+    if (trainSource === 'corpus' && trainLanguages.length === 0) {
       setError('Selectionnez au moins une langue pour entrainer le tokenizer.')
       return
     }
@@ -96,7 +121,8 @@ export function useTokenizerDashboard(): TokenizerDashboardState {
           minFrequency,
           corpusSampleSize,
           numThreads,
-          languages: trainLanguages,
+          source: trainSource,
+          languages: trainSource === 'malagasy' ? ['mg'] : trainLanguages,
         }),
       )
     } catch (cause) {
@@ -104,7 +130,7 @@ export function useTokenizerDashboard(): TokenizerDashboardState {
     } finally {
       setIsSubmitting(false)
     }
-  }, [vocabSize, minFrequency, corpusSampleSize, numThreads, trainLanguages])
+  }, [vocabSize, minFrequency, corpusSampleSize, numThreads, trainLanguages, trainSource])
 
   const encode = useCallback(async () => {
     if (!info) {
@@ -117,7 +143,13 @@ export function useTokenizerDashboard(): TokenizerDashboardState {
       setJob(
         await tokenizerApi.encode({
           shardSizeTokens,
-          languages: encodeLanguages.length > 0 ? encodeLanguages : null,
+          source: encodeSource,
+          languages:
+            encodeSource === 'malagasy'
+              ? ['mg']
+              : encodeLanguages.length > 0
+                ? encodeLanguages
+                : null,
         }),
       )
     } catch (cause) {
@@ -125,7 +157,7 @@ export function useTokenizerDashboard(): TokenizerDashboardState {
     } finally {
       setIsSubmitting(false)
     }
-  }, [info, shardSizeTokens, encodeLanguages])
+  }, [info, shardSizeTokens, encodeLanguages, encodeSource])
 
   const runPreview = useCallback(
     async (text: string) => {
@@ -176,15 +208,19 @@ export function useTokenizerDashboard(): TokenizerDashboardState {
     corpusSampleSize,
     numThreads,
     trainLanguages,
+    trainSource,
     setVocabSize,
     setMinFrequency,
     setCorpusSampleSize,
     setNumThreads,
     setTrainLanguages,
+    setTrainSource,
     shardSizeTokens,
     encodeLanguages,
+    encodeSource,
     setShardSizeTokens,
     setEncodeLanguages,
+    setEncodeSource,
     preview,
     isPreviewing,
     previewError,

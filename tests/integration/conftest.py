@@ -29,7 +29,7 @@ from flask.testing import FlaskClient
 from apps.modules.corpus.controllers import corpusController
 from apps.modules.corpus.models.corpusModel import RawDocument, ScrapeResult
 from apps.modules.corpus.tools.baseScraper import BaseScraper
-from apps.modules.model.controllers import inferenceController, trainingController
+from apps.modules.model.controllers import inferenceController, sftController, trainingController
 from apps.modules.model.ml.modelRunner import ModelRunner
 from apps.modules.model.models.modelModel import Checkpoint, ModelConfig
 from apps.modules.model.repositories.checkpointRepository import CheckpointRepository
@@ -125,6 +125,10 @@ _CONTAINER_ATTRIBUTES: dict[type[Any], tuple[str, ...]] = {
         "_workerPool",
         "_service",
     ),
+    sftController.SftContainer: (
+        "_repository",
+        "_service",
+    ),
     inferenceController.InferenceContainer: (
         "_checkpointRepository",
         "_tokenizerRepository",
@@ -170,8 +174,10 @@ def tempSettings(tmp_path: Path) -> Settings:
         logsDir=tmp_path / "logs",
         databaseUrl=f"sqlite:///{tmp_path / 'app.db'}",
         checkpointDir=tmp_path / "checkpoints",
+        sftDir=tmp_path / "sft",
         tensorboardDir=tmp_path / "tensorboard",
         corpusDir=tmp_path / "corpus",
+        malagasyCorpusPath=tmp_path / "corpus" / "data.jsonl",
         bibleDir=tmp_path / "bible",
         tokenizerDir=tmp_path / "tokenizer",
         chatHistoryDir=tmp_path / "chat",
@@ -190,6 +196,7 @@ def app(monkeypatch: pytest.MonkeyPatch, tempSettings: Settings) -> Iterator[Fla
         corpusController,
         tokenizerController,
         trainingController,
+        sftController,
         inferenceController,
     )
     for module in modules:

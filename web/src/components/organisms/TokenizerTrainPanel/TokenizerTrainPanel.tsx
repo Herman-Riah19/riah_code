@@ -10,8 +10,16 @@ import { Icon } from '@/components/atoms/Icon'
 import { ToggleGroup, type ToggleOption } from '@/components/molecules/ToggleGroup'
 import { ContentCard } from '@/components/molecules/ContentCard'
 import { TextField } from '@/components/molecules/TextField'
+import type { TokenizerCorpusSource } from '@/types/tokenizer'
+
+const SOURCE_OPTIONS: ToggleOption[] = [
+  { value: 'corpus', label: 'Corpus nettoye' },
+  { value: 'malagasy', label: 'Malagasy (data.jsonl)' },
+]
 
 export interface TokenizerTrainPanelProps {
+  source?: TokenizerCorpusSource
+  onSourceChange?: (source: TokenizerCorpusSource) => void
   vocabSize: number
   onVocabSizeChange: (value: number) => void
   minFrequency: number
@@ -36,6 +44,8 @@ function clampNumber(raw: string, min: number, max: number, onChange: (value: nu
 }
 
 export const TokenizerTrainPanel: React.FC<TokenizerTrainPanelProps> = ({
+  source = 'corpus',
+  onSourceChange,
   vocabSize,
   onVocabSizeChange,
   minFrequency,
@@ -55,6 +65,14 @@ export const TokenizerTrainPanel: React.FC<TokenizerTrainPanelProps> = ({
   const languageOptions: ToggleOption[] = (
     availableLanguages.length > 0 ? availableLanguages : ['fr', 'en']
   ).map((language) => ({ value: language, label: language.toUpperCase() }))
+  const isMalagasy = source === 'malagasy'
+
+  const handleSourceChange = (values: string[]) => {
+    const next = values[0]
+    if (next === 'corpus' || next === 'malagasy') {
+      onSourceChange?.(next)
+    }
+  }
 
   return (
     <ContentCard className={['p-6', className].filter(Boolean).join(' ')}>
@@ -64,11 +82,30 @@ export const TokenizerTrainPanel: React.FC<TokenizerTrainPanelProps> = ({
             Entrainer un tokenizer BPE
           </Heading>
           <Text size="sm" color="muted">
-            Apprenez un vocabulaire byte-level a partir du corpus nettoye.
+            Apprenez un vocabulaire byte-level a partir du corpus nettoye ou du corpus malagasy.
           </Text>
         </Stack>
 
         <Divider className="mb-2" />
+
+        <Stack spacing="sm">
+          <Text size="sm" weight="semibold" color="default">
+            Source du corpus
+          </Text>
+          <ToggleGroup
+            options={SOURCE_OPTIONS}
+            value={[source]}
+            onChange={handleSourceChange}
+            isDisabled={isDisabled}
+          />
+          <Text size="xs" color="muted">
+            {isMalagasy
+              ? 'Le corpus malagasy (data/corpus/data.jsonl) est utilise avec la langue MG.'
+              : 'Le corpus nettoye est filtre par les langues selectionnees.'}
+          </Text>
+        </Stack>
+
+        <Divider className="my-2" />
 
         <Box className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField
@@ -118,23 +155,25 @@ export const TokenizerTrainPanel: React.FC<TokenizerTrainPanelProps> = ({
 
         <Divider className="my-2" />
 
-        <Stack spacing="sm">
-          <Flex align="center" justify="between">
-            <Text size="sm" weight="semibold" color="default">
-              Langues du corpus
-            </Text>
-            <Text size="xs" color="muted">
-              {languages.length} selectionnee(s)
-            </Text>
-          </Flex>
-          <ToggleGroup
-            options={languageOptions}
-            value={languages}
-            onChange={onLanguagesChange}
-            multiple
-            isDisabled={isDisabled}
-          />
-        </Stack>
+        {!isMalagasy && (
+          <Stack spacing="sm">
+            <Flex align="center" justify="between">
+              <Text size="sm" weight="semibold" color="default">
+                Langues du corpus
+              </Text>
+              <Text size="xs" color="muted">
+                {languages.length} selectionnee(s)
+              </Text>
+            </Flex>
+            <ToggleGroup
+              options={languageOptions}
+              value={languages}
+              onChange={onLanguagesChange}
+              multiple
+              isDisabled={isDisabled}
+            />
+          </Stack>
+        )}
 
         <Flex align="center" justify="end" className="pt-2">
           <Button
@@ -142,7 +181,7 @@ export const TokenizerTrainPanel: React.FC<TokenizerTrainPanelProps> = ({
             size="lg"
             isLoading={isStarting}
             onClick={onTrain}
-            disabled={isDisabled || isStarting || languages.length === 0}
+            disabled={isDisabled || isStarting || (!isMalagasy && languages.length === 0)}
             leftIcon={!isStarting && <Icon name="sparkles-icon" size="md" aria-hidden />}
           >
             {isStarting ? 'Entrainement en cours...' : 'Entrainer le tokenizer'}

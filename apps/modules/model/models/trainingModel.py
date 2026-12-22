@@ -21,6 +21,9 @@ class TrainingConfig:
     modelConfig: ModelConfig
     trainShards: list[Path] = field(default_factory=list)
     valShards: list[Path] = field(default_factory=list)
+    trainingMode: Literal["pretrain", "sft"] = "pretrain"
+    sftDatasetPath: Path | None = None
+    valRatio: float = 0.1
     modelName: str = "default"
     batchSize: int = 32
     microBatchSize: int | None = None
@@ -72,6 +75,9 @@ class TrainingConfig:
             "modelConfig": self.modelConfig.toDict(),
             "trainShards": [str(path) for path in self.trainShards],
             "valShards": [str(path) for path in self.valShards],
+            "trainingMode": self.trainingMode,
+            "sftDatasetPath": str(self.sftDatasetPath) if self.sftDatasetPath else None,
+            "valRatio": self.valRatio,
             "modelName": self.modelName,
             "batchSize": self.batchSize,
             "microBatchSize": self.microBatchSize,
@@ -114,6 +120,8 @@ class TrainingConfig:
         data["modelConfig"] = ModelConfig.fromDict(data["modelConfig"])
         data["trainShards"] = [Path(path) for path in data.get("trainShards", [])]
         data["valShards"] = [Path(path) for path in data.get("valShards", [])]
+        rawSftPath = data.get("sftDatasetPath")
+        data["sftDatasetPath"] = Path(rawSftPath) if rawSftPath else None
         data["checkpointDir"] = Path(data.get("checkpointDir", "checkpoints"))
         known = {f.name for f in fields(cls)}
         return cls(**{key: value for key, value in data.items() if key in known})
@@ -210,6 +218,9 @@ class TrainingStartRequest(BaseModel):
     )
     trainShards: list[str] | None = None
     valShards: list[str] | None = None
+    trainingMode: Literal["pretrain", "sft"] = "pretrain"
+    sftDataset: str | None = Field(default=None, max_length=128)
+    valRatio: float = Field(default=0.1, gt=0.0, lt=1.0)
 
     batchSize: int = Field(default=8, ge=1, le=4096)
     microBatchSize: int | None = Field(default=None, ge=1, le=4096)
@@ -275,6 +286,7 @@ class TrainingStartRequest(BaseModel):
         self,
         checkpointDir: Path,
         shardDir: Path | None = None,
+        sftDir: Path | None = None,
     ) -> TrainingConfig:
         """Convert the validated request into a domain configuration."""
         modelConfig = self.toModelConfig()
@@ -283,10 +295,30 @@ class TrainingStartRequest(BaseModel):
                 "seqLen depasse la fenetre de contexte du modele",
                 details={"seqLen": self.seqLen, "maxSeqLen": modelConfig.maxSeqLen},
             )
+        trainShards: list[Path] = []
+        valShards: list[Path] = []
+        sftDatasetPath: Path | None = None
+        if self.trainingMode == "sft":
+            sftDatasetPath = self._resolveSftDataset(self.sftDataset, sftDir)
+        else:
+            trainShards = self._resolveShards(
+                self.trainShards,
+                shardDir,
+                fallbackToCorpus=True,
+            )
+            valShards = self._resolveShards(
+                self.valShards,
+                shardDir,
+                fallbackToCorpus=False,
+            )
+            self._ensureDisjointShards(trainShards, valShards)
         return TrainingConfig(
             modelConfig=modelConfig,
-            trainShards=self._resolveShards(self.trainShards, shardDir),
-            valShards=self._resolveShards(self.valShards, shardDir),
+            trainShards=trainShards,
+            valShards=valShards,
+            trainingMode=self.trainingMode,
+            sftDatasetPath=sftDatasetPath,
+            valRatio=self.valRatio,
             modelName=self.modelName,
             batchSize=self.batchSize,
             microBatchSize=self.microBatchSize,
@@ -326,10 +358,12 @@ class TrainingStartRequest(BaseModel):
     def _resolveShards(
         explicit: list[str] | None,
         shardDir: Path | None,
+        *,
+        fallbackToCorpus: bool = False,
     ) -> list[Path]:
-        """Resolve explicit shard files, or fall back to the corpus directory."""
+        """Resolve explicit shard files, optionally falling back to the corpus."""
         if not explicit:
-            if shardDir is None:
+            if not fallbackToCorpus or shardDir is None:
                 return []
             return sorted(shardDir.glob("shard_*.bin"))
 
@@ -352,6 +386,50 @@ class TrainingStartRequest(BaseModel):
                 )
             resolvedPaths.append(resolved)
         return resolvedPaths
+
+    @staticmethod
+    def _ensureDisjointShards(trainShards: list[Path], valShards: list[Path]) -> None:
+        """Reject explicit train/validation shard lists that share a file."""
+        trainSet = {path.resolve() for path in trainShards}
+        overlap = sorted(str(path.resolve()) for path in valShards if path.resolve() in trainSet)
+        if overlap:
+            raise ValidationError(
+                "Les shards train et validation se chevauchent",
+                details={"overlap": overlap},
+            )
+
+    @staticmethod
+    def _resolveSftDataset(name: str | None, sftDir: Path | None) -> Path:
+        """Resolve a validated SFT dataset name inside the SFT directory."""
+        if not name or not name.strip():
+            raise ValidationError(
+                "Dataset SFT requis pour l'entrainement en mode sft",
+                details={"trainingMode": "sft"},
+            )
+        if sftDir is None:
+            raise ValidationError(
+                "Repertoire des datasets SFT indisponible",
+                details={"dataset": name},
+            )
+        cleaned = name.strip()
+        if (
+            cleaned in {".", ".."}
+            or "/" in cleaned
+            or "\\" in cleaned
+            or Path(cleaned).name != cleaned
+        ):
+            raise ValidationError("Nom de dataset SFT invalide", details={"dataset": name})
+        filename = cleaned if cleaned.endswith(".jsonl") else f"{cleaned}.jsonl"
+        baseDir = Path(sftDir).resolve()
+        candidate = (baseDir / filename).resolve()
+        if not candidate.is_relative_to(baseDir):
+            raise ValidationError("Nom de dataset SFT invalide", details={"dataset": name})
+        if not candidate.is_file():
+            raise ValidationError(
+                "Dataset SFT introuvable",
+                details={"dataset": cleaned, "path": str(candidate)},
+            )
+        return candidate
 
 
 class TrainingResumeRequest(BaseModel):

@@ -71,6 +71,7 @@ class TokenizerContainer:
                 corpusRepo=cls.getCorpusRepository(),
                 jobRepo=cls.getJobRepository(),
                 workerPool=cls.getWorkerPool(),
+                malagasyCorpusPath=settings.malagasyCorpusPath,
             )
         return cls._service
 
@@ -85,6 +86,7 @@ def trainTokenizer(validated: TokenizerTrainRequest, user: Any) -> Any:
         corpusSampleSize=validated.corpusSampleSize,
         languages=validated.languages,
         userId=user.id,
+        source=validated.source,
     )
     return jsonify(job.toDict()), 202
 
@@ -99,6 +101,7 @@ def encodeCorpus(validated: CorpusEncodeRequest, user: Any) -> Any:
         shardSizeTokens=validated.shardSizeTokens,
         languages=validated.languages,
         userId=user.id,
+        source=validated.source,
     )
     return jsonify(job.toDict()), 202
 

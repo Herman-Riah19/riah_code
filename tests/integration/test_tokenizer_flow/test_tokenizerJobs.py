@@ -167,3 +167,47 @@ def test_status_of_another_users_job_is_hidden(client: FlaskClient) -> None:
 
     assert response.status_code == 404
     assert response.get_json()["error"]["details"] == {"jobId": "unknown"}
+
+
+def test_malagasy_source_trains_and_encodes_the_local_file(
+    client: FlaskClient,
+    tempSettings: Settings,
+) -> None:
+    tempSettings.corpusDir.mkdir(parents=True, exist_ok=True)
+    tempSettings.malagasyCorpusPath.write_text(
+        "\n".join(
+            [
+                '{"title": "A", "content": "Teny malagasy voalohany."}',
+                '{"title": "B", "content": "Teny malagasy faharoa."}',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    trainResponse = client.post(
+        "/api/tokenizer/train",
+        headers=AUTH,
+        json={
+            "vocabSize": 256,
+            "minFrequency": 1,
+            "corpusSampleSize": 10,
+            "languages": ["mg"],
+            "source": "malagasy",
+            "numThreads": 1,
+        },
+    )
+    assert trainResponse.status_code == 202, trainResponse.get_json()
+    trainJob = trainResponse.get_json()
+    assert trainJob["status"] == "completed", trainJob
+    assert trainJob["config"]["source"] == "malagasy"
+
+    encodeResponse = client.post(
+        "/api/tokenizer/encode",
+        headers=AUTH,
+        json={"shardSizeTokens": 1000, "languages": ["mg"], "source": "malagasy"},
+    )
+    assert encodeResponse.status_code == 202, encodeResponse.get_json()
+    encodeJob = encodeResponse.get_json()
+    assert encodeJob["status"] == "completed", encodeJob
+    assert encodeJob["progress"]["languageDistribution"] == {"mg": 2}

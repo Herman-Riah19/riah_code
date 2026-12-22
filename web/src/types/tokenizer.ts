@@ -34,11 +34,14 @@ export interface TokenizerJob extends MonitorableJob {
   progress: TokenizerJobProgress
 }
 
+export type TokenizerCorpusSource = 'corpus' | 'malagasy'
+
 export interface TrainTokenizerPayload {
   vocabSize: number
   minFrequency: number
   corpusSampleSize: number
   languages: string[]
+  source: TokenizerCorpusSource
   numThreads: number
 }
 
@@ -46,6 +49,7 @@ export interface EncodeCorpusPayload {
   tokenizerPath?: string | null
   shardSizeTokens: number
   languages?: string[] | null
+  source: TokenizerCorpusSource
 }
 
 /** Result of the token preview playground. */
@@ -87,16 +91,20 @@ export interface TokenizerDashboardState {
   corpusSampleSize: number
   numThreads: number
   trainLanguages: string[]
+  trainSource: TokenizerCorpusSource
   setVocabSize: (value: number) => void
   setMinFrequency: (value: number) => void
   setCorpusSampleSize: (value: number) => void
   setNumThreads: (value: number) => void
   setTrainLanguages: (languages: string[]) => void
+  setTrainSource: (source: TokenizerCorpusSource) => void
   // Encoding form
   shardSizeTokens: number
   encodeLanguages: string[]
+  encodeSource: TokenizerCorpusSource
   setShardSizeTokens: (value: number) => void
   setEncodeLanguages: (languages: string[]) => void
+  setEncodeSource: (source: TokenizerCorpusSource) => void
   // Preview
   preview: TokenPreview | null
   isPreviewing: boolean

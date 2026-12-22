@@ -10,6 +10,7 @@ from typing import Any
 from flask import Blueprint, Response, jsonify, request, stream_with_context
 
 from apps.modules.corpus.repositories.corpusRepository import CorpusRepository
+from apps.modules.shared.chatTemplate import formatEvaluationPrompt
 from apps.modules.shared.config import settings
 from apps.modules.shared.decorators.auth import requireAuth
 from apps.modules.shared.decorators.validation import validateInput
@@ -104,6 +105,7 @@ def startTraining(validated: TrainingStartRequest, user: Any) -> Any:
     config = validated.toConfig(
         checkpointDir=settings.checkpointDir,
         shardDir=TrainingContainer.getCorpusRepository().getShardDir(),
+        sftDir=settings.sftDir,
     )
     job = TrainingContainer.getService().startTraining(config, user.id)
     return jsonify(job.toDict()), 202
@@ -265,7 +267,11 @@ def evaluateCheckpoint(validated: GenerateRequest, user: Any, jobId: str) -> Any
 
     inference_service = InferenceContainer.getService()
     options = validated.toOptions()
-    result = inference_service.generate(validated.prompt, options, best_ckpt.id)
+    trainingMode = (
+        best_ckpt.trainingConfig.trainingMode if best_ckpt.trainingConfig is not None else None
+    )
+    prompt = formatEvaluationPrompt(validated.prompt, trainingMode)
+    result = inference_service.generate(prompt, options, best_ckpt.id)
 
     return jsonify(result.toDict())
 

@@ -11,15 +11,20 @@ import { TextField } from '@/components/molecules/TextField'
 import { MetaItem } from '@/components/molecules/MetaItem'
 import {
   formatBillionProgress,
+  formatNumber,
   formatTokensPerStep,
   formatTotalTokens,
 } from '@/utils/format'
+import type { SftDatasetInfo, TrainingMode } from '@/types/training'
 
 export type TrainingFormDtype = 'fp32' | 'fp16' | 'bf16'
 
 export type TrainingFormField =
   | 'preset'
   | 'modelName'
+  | 'trainingMode'
+  | 'sftDataset'
+  | 'valRatio'
   | 'batchSize'
   | 'seqLen'
   | 'maxSteps'
@@ -32,6 +37,9 @@ export type TrainingFormField =
 export interface TrainingFormValues {
   preset: string
   modelName: string
+  trainingMode: TrainingMode
+  sftDataset: string
+  valRatio: number
   batchSize: number
   seqLen: number
   maxSteps: number
@@ -44,11 +52,17 @@ export interface TrainingFormValues {
 
 export interface TrainingFormProps {
   values: TrainingFormValues
+  sftDatasets?: SftDatasetInfo[]
   isSubmitting?: boolean
   onChange: (field: TrainingFormField, value: string | number) => void
   onSubmit: () => void
   className?: string
 }
+
+const MODE_OPTIONS = [
+  { value: 'pretrain', label: 'Pre-entrainement (corpus brut)' },
+  { value: 'sft', label: 'SFT (chat question / reponse)' },
+]
 
 const PRESET_OPTIONS = [
   { value: 'tiny', label: 'Tiny (test)' },
@@ -71,25 +85,94 @@ const DTYPE_OPTIONS = [
  */
 export const TrainingForm: React.FC<TrainingFormProps> = ({
   values,
+  sftDatasets = [],
   isSubmitting = false,
   onChange,
   onSubmit,
   className,
-}) => (
-  <ContentCard
-    title="Nouvel entrainement"
-    description="Configurez l'architecture et les hyperparametres"
-    className={className}
-  >
-    <Stack spacing="lg">
-      <Flex wrap gap="lg">
-        <SelectField
-          label="Preset d'architecture"
-          options={PRESET_OPTIONS}
-          value={values.preset}
-          onChange={(event) => onChange('preset', event.target.value)}
-          containerClassName="flex-1 min-w-[200px]"
-        />
+}) => {
+  const isSft = values.trainingMode === 'sft'
+  const datasetOptions = sftDatasets.map((dataset) => ({
+    value: dataset.name,
+    label: `${dataset.name} (${formatNumber(dataset.exampleCount)} exemples)`,
+  }))
+  const hasSelectedDataset = datasetOptions.some((option) => option.value === values.sftDataset)
+  const isSubmitDisabled = isSubmitting || (isSft && (!hasSelectedDataset || datasetOptions.length === 0))
+
+  return (
+    <ContentCard
+      title="Nouvel entrainement"
+      description="Configurez le mode, l'architecture et les hyperparametres"
+      className={className}
+    >
+      <Stack spacing="lg">
+        <Flex wrap gap="lg">
+          <SelectField
+            label="Mode d'entrainement"
+            options={MODE_OPTIONS}
+            value={values.trainingMode}
+            onChange={(event) => onChange('trainingMode', event.target.value)}
+            containerClassName="flex-1 min-w-[240px]"
+          />
+          {isSft ? (
+            <SelectField
+              label="Dataset SFT"
+              options={
+                datasetOptions.length > 0
+                  ? datasetOptions
+                  : [{ value: '', label: 'Aucun dataset SFT disponible' }]
+              }
+              value={hasSelectedDataset ? values.sftDataset : ''}
+              onChange={(event) => onChange('sftDataset', event.target.value)}
+              helperText={
+                datasetOptions.length > 0
+                  ? 'Fichiers JSONL valides dans data/sft.'
+                  : 'Ajoutez un dataset JSONL dans data/sft avant de lancer un SFT.'
+              }
+              disabled={datasetOptions.length === 0}
+              containerClassName="flex-1 min-w-[240px]"
+            />
+          ) : (
+            <TextField
+              label="Ratio validation"
+              type="number"
+              step="0.01"
+              value={values.valRatio}
+              onChange={(event) =>
+                onChange('valRatio', parseFloat(event.target.value) || 0)
+              }
+              min={0.01}
+              max={0.99}
+              helperText="Split documentaire deterministe sans fuite train/validation."
+              containerClassName="flex-1 min-w-[200px]"
+            />
+          )}
+        </Flex>
+
+        {isSft && (
+          <TextField
+            label="Ratio validation SFT"
+            type="number"
+            step="0.01"
+            value={values.valRatio}
+            onChange={(event) =>
+              onChange('valRatio', parseFloat(event.target.value) || 0)
+            }
+            min={0.01}
+            max={0.99}
+            helperText="Les exemples sont separes de facon deterministe par hash."
+            containerClassName="max-w-[240px]"
+          />
+        )}
+
+        <Flex wrap gap="lg">
+          <SelectField
+            label="Preset d'architecture"
+            options={PRESET_OPTIONS}
+            value={values.preset}
+            onChange={(event) => onChange('preset', event.target.value)}
+            containerClassName="flex-1 min-w-[200px]"
+          />
         <TextField
           label="Nom du modele"
           value={values.modelName}
@@ -228,7 +311,7 @@ export const TrainingForm: React.FC<TrainingFormProps> = ({
           size="lg"
           leftIcon={<Icon name="play-icon" size="md" aria-hidden />}
           onClick={onSubmit}
-          disabled={isSubmitting}
+          disabled={isSubmitDisabled}
           isLoading={isSubmitting}
           className="w-full sm:w-auto"
         >
@@ -237,4 +320,5 @@ export const TrainingForm: React.FC<TrainingFormProps> = ({
       </Flex>
     </Stack>
   </ContentCard>
-)
+  )
+}

@@ -7,6 +7,7 @@ import type {
   GenerationOutput,
   GeneratePayload,
   ModelPreset,
+  SftDatasetInfo,
   TrainResumePayload,
   TrainStartPayload,
   TrainingHistoryEntry,
@@ -63,6 +64,11 @@ export const trainingApi = {
   /** Get available model presets. */
   async listPresets(): Promise<ModelPreset[]> {
     return request<ModelPreset[]>('/api/training/presets')
+  },
+
+  /** List validated JSONL SFT chat datasets. */
+  async listSftDatasets(): Promise<SftDatasetInfo[]> {
+    return request<SftDatasetInfo[]>('/api/training/sft/datasets')
   },
 
   /** Get training history from log file. */

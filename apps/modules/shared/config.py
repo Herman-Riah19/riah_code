@@ -34,10 +34,12 @@ class Settings(BaseSettings):
     # Training
     defaultModelPreset: str = "125M"
     checkpointDir: Path = Path("./data/checkpoints")
+    sftDir: Path = Path("./data/sft")
     tensorboardDir: Path = Path("./data/tensorboard")
 
     # Corpus
     corpusDir: Path = Path("./data/corpus")
+    malagasyCorpusPath: Path = Path("./data/corpus/data.jsonl")
     bibleDir: Path = Path("./data/bible")
     tokenizerDir: Path = Path("./data/tokenizer")
 

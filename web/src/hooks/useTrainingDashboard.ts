@@ -4,12 +4,14 @@ import type {
   CheckpointInfo,
   GenerationOutput,
   ModelPreset,
+  SftDatasetInfo,
   TrainResumePayload,
   TrainStartPayload,
   TrainingDashboardState,
   TrainingHistoryEntry,
   TrainingJob,
   TrainingProgress,
+  TrainingMode,
 } from '@/types/training'
 
 const POLL_INTERVAL_MS = 2000
@@ -62,6 +64,7 @@ export function useTrainingDashboard() {
   const [history, setHistory] = useState<TrainingHistoryEntry[]>([])
   const [checkpoints, setCheckpoints] = useState<CheckpointInfo[]>([])
   const [presets, setPresets] = useState<ModelPreset[]>([])
+  const [sftDatasets, setSftDatasets] = useState<SftDatasetInfo[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
@@ -70,6 +73,9 @@ export function useTrainingDashboard() {
   // Form state
   const [preset, setPreset] = useState(DEFAULT_PRESET)
   const [modelName, setModelName] = useState('default')
+  const [trainingMode, setTrainingMode] = useState<TrainingMode>('pretrain')
+  const [sftDataset, setSftDataset] = useState('')
+  const [valRatio, setValRatio] = useState(0.1)
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE)
   const [seqLen, setSeqLen] = useState(DEFAULT_SEQ_LEN)
   const [maxSteps, setMaxSteps] = useState(DEFAULT_MAX_STEPS)
@@ -103,6 +109,9 @@ export function useTrainingDashboard() {
         break
       }
       case 'modelName': setModelName(value as string); break
+      case 'trainingMode': setTrainingMode(value as TrainingMode); break
+      case 'sftDataset': setSftDataset(value as string); break
+      case 'valRatio': setValRatio(value as number); break
       case 'batchSize': setBatchSize(value as number); break
       case 'seqLen': setSeqLen(value as number); break
       case 'maxSteps': setMaxSteps(value as number); break
@@ -121,6 +130,20 @@ export function useTrainingDashboard() {
   const loadPresets = useCallback(async () => {
     try {
       setPresets(await trainingApi.listPresets())
+    } catch (cause) {
+      setError(toMessage(cause))
+    }
+  }, [])
+
+  const loadSftDatasets = useCallback(async () => {
+    try {
+      const datasets = await trainingApi.listSftDatasets()
+      setSftDatasets(datasets)
+      setSftDataset((previous) =>
+        datasets.some((dataset) => dataset.name === previous)
+          ? previous
+          : datasets[0]?.name ?? '',
+      )
     } catch (cause) {
       setError(toMessage(cause))
     }
@@ -293,6 +316,9 @@ export function useTrainingDashboard() {
       const payload: TrainStartPayload = {
         preset,
         modelName,
+        trainingMode,
+        sftDataset: trainingMode === 'sft' ? sftDataset : undefined,
+        valRatio,
         batchSize,
         seqLen,
         maxSteps,
@@ -336,7 +362,7 @@ export function useTrainingDashboard() {
     } finally {
       setIsSubmitting(false)
     }
-  }, [preset, modelName, batchSize, seqLen, maxSteps, lr, warmupSteps, evalInterval, checkpointInterval, dtype])
+  }, [preset, modelName, trainingMode, sftDataset, valRatio, batchSize, seqLen, maxSteps, lr, warmupSteps, evalInterval, checkpointInterval, dtype])
 
   const cancelJob = useCallback(async (jobId: string) => {
     try {
@@ -384,15 +410,15 @@ export function useTrainingDashboard() {
 
   const refresh = useCallback(async () => {
     setError(null)
-    await Promise.all([loadJobs(), loadPresets(), loadCheckpoints()])
-  }, [loadJobs, loadPresets, loadCheckpoints])
+    await Promise.all([loadJobs(), loadPresets(), loadCheckpoints(), loadSftDatasets()])
+  }, [loadJobs, loadPresets, loadCheckpoints, loadSftDatasets])
 
   // Initial load
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(() => {
       void (async () => {
-        await Promise.all([loadJobs(), loadPresets(), loadCheckpoints()])
+        await Promise.all([loadJobs(), loadPresets(), loadCheckpoints(), loadSftDatasets()])
         if (!cancelled) setIsLoading(false)
       })()
     }, 0)
@@ -400,7 +426,7 @@ export function useTrainingDashboard() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [loadJobs, loadPresets, loadCheckpoints])
+  }, [loadJobs, loadPresets, loadCheckpoints, loadSftDatasets])
 
   // Cleanup on unmount
   useEffect(() => {
@@ -415,12 +441,16 @@ export function useTrainingDashboard() {
     history,
     checkpoints,
     presets,
+    sftDatasets,
     isLoading,
     isSubmitting,
     isStreaming,
     error,
     preset,
     modelName,
+    trainingMode,
+    sftDataset,
+    valRatio,
     batchSize,
     seqLen,
     maxSteps,
@@ -441,6 +471,7 @@ export function useTrainingDashboard() {
     loadHistory,
     loadCheckpoints,
     loadPresets,
+    loadSftDatasets,
     evaluate,
     setFormField,
     clearError,

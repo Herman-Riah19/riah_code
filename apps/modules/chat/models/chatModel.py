@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -185,7 +185,7 @@ class ChatCompletionResponse:
     usage: dict[str, int]
     object: str = "chat.completion"
 
-    def toDict(self) -> dict[str, object]:
+    def toDict(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "object": self.object,
@@ -204,7 +204,7 @@ class ChatCompletionChunk:
     choices: list[dict[str, object]]
     object: str = "chat.completion.chunk"
 
-    def toDict(self) -> dict[str, object]:
+    def toDict(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "object": self.object,

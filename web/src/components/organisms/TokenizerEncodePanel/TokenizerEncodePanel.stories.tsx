@@ -9,9 +9,11 @@ const meta: Meta<typeof TokenizerEncodePanel> = {
   argTypes: {
     onShardSizeTokensChange: { action: 'shardSizeChanged' },
     onLanguagesChange: { action: 'languagesChanged' },
+    onSourceChange: { action: 'sourceChanged' },
     onEncode: { action: 'encodeClicked' },
   },
   args: {
+    source: 'corpus',
     shardSizeTokens: 5000000,
     languages: [],
     availableLanguages: ['fr', 'en', 'es', 'de'],
@@ -35,6 +37,10 @@ export const Starting: Story = {
 
 export const FilteredLanguages: Story = {
   args: { languages: ['fr', 'en'] },
+}
+
+export const MalagasyCorpus: Story = {
+  args: { source: 'malagasy', languages: ['mg'], availableLanguages: ['fr', 'en', 'es', 'de', 'mg'] },
 }
 
 export const Disabled: Story = {

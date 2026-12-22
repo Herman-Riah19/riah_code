@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from typing import Protocol
 
-from flask_sock import Sock
+from flask_sock import Sock  # type: ignore[import-untyped]
 
 from apps.modules.model.models.generationModel import GenerationOptions as ModelOptions
 from apps.modules.shared.decorators.auth import _validateToken
@@ -12,11 +13,20 @@ from apps.modules.shared.decorators.auth import _validateToken
 from ..models.chatModel import ChatMessage, GenerationOptions
 from .chatController import ChatContainer
 
+
+class _WebSocket(Protocol):
+    """Minimal flask-sock connection contract."""
+
+    def receive(self) -> str | None: ...
+
+    def send(self, data: str) -> None: ...
+
+
 chatSock = Sock()
 
 
 @chatSock.route("/ws/chat")
-def wsChat(ws: object) -> None:
+def wsChat(ws: _WebSocket) -> None:
     try:
         while True:
             rawMessage = ws.receive()
